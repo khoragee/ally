@@ -123,6 +123,15 @@ async function issuerUi() {
   box.innerHTML = `Tip: after turning on alerts, send <span class="mono">/invoice 10 Logo design</span> to the bot to create invoices from Telegram.`;
 }
 
+$("#new-vault").onclick = (e) => {
+  e.preventDefault();
+  if (!confirm("Start a new vault? Your current vault keeps its money and invoices on Stellar; you can open it again later by its address.")) return;
+  forgetVault(wallet.address);
+  vault = null;
+  renderCurrencyPicker();
+  show("v-novault");
+};
+
 // ---------- data ----------
 async function refresh() {
   const [list, t, bal] = await Promise.all([listInvoices(vault.id), totals(vault.id), tokenBalance(wallet.address, token.contractId)]);
