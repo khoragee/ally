@@ -10,6 +10,7 @@ Instructions for AI agents and judges running this repo.
 - `app/scripts/demo.js` — end-to-end testnet demo.
 - `app/test/` — offline tests (no network).
 - `web/` — Vite web app: dashboard (`index.html`, `src/dashboard.js`) and pay page (`pay.html`, `src/pay.js`). Testnet config in `src/testnet.json` (written by `npm run setup:testnet`).
+- `bot-worker/` — Telegram alerts on Cloudflare Workers (`src/index.js`, logic in `src/core.js`). Offline tests: `npm test`.
 - `deployments/` — written by the demo: contract ids and transaction links.
 
 ## Commands

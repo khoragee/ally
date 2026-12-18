@@ -1,0 +1,27 @@
+name = "ally-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Check for payments every minute.
+[triggers]
+crons = ["* * * * *"]
+
+# Subscriptions and sent-alert markers. Create once with:
+#   npx wrangler kv namespace create ALLY
+# then paste the id it prints below.
+[[kv_namespaces]]
+binding = "ALLY"
+id = "PASTE_KV_ID_HERE"
+
+[vars]
+RPC_URL = "https://soroban-testnet.stellar.org"
+NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"
+EXPLORER = "https://stellar.expert/explorer/testnet"
+APP_URL = "https://useallya.vercel.app"
+# Any existing testnet account; only used as the source of read-only simulations.
+READ_ACCOUNT = "GCNN2SX2G263PYBOXS3L7EAXRTVP4BDJR566VFLCEHZHWJ75B7COJQUN"
+
+# Secrets (not in this file). Set once with:
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN
+#   npx wrangler secret put WEBHOOK_SECRET

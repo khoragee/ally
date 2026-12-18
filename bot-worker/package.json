@@ -1,0 +1,17 @@
+{
+  "name": "ally-bot-worker",
+  "private": true,
+  "type": "module",
+  "description": "Ally Telegram alerts on Cloudflare Workers (free, no card, never sleeps).",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
+  },
+  "dependencies": {
+    "@stellar/stellar-base": "^15.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

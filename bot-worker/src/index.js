@@ -1,0 +1,169 @@
+// Ally alerts bot on Cloudflare Workers.
+//
+// - Telegram sends messages to POST /telegram (a webhook), checked with a secret.
+// - Every minute (cron) the worker reads new `payment_credited` events for all
+//   subscribed vaults and messages their owners. It holds no Stellar keys.
+// - Storage: Workers KV. "subs" = { vault: [chatId, ...] }; "sent:<eventId>"
+//   marks alerts already sent (kept 2 days) so nothing is ever sent twice.
+import {
+  creditFilters, decodeCredit, decodeInvoice, invoiceReadTx, paidText, parseCommand, shortVault,
+} from "./core.js";
+
+// How far back each run looks. Cron runs every minute (~12 ledgers); 40 ledgers
+// covers late or skipped runs. Duplicates are filtered by the "sent:" keys.
+const LOOKBACK_LEDGERS = 40;
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === "POST" && url.pathname === "/telegram") {
+      if (req.headers.get("x-telegram-bot-api-secret-token") !== env.WEBHOOK_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const update = await req.json().catch(() => null);
+      if (update) await onUpdate(update, env).catch((e) => console.error("update", e));
+      return new Response("ok");
+    }
+    if (url.pathname === "/setup") {
+      // One-time: point Telegram at this worker. Visit /setup?key=<WEBHOOK_SECRET>.
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      const hook = await tg(env, "setWebhook", {
+        url: `${url.origin}/telegram`,
+        secret_token: env.WEBHOOK_SECRET,
+        allowed_updates: ["message"],
+        drop_pending_updates: true,
+      });
+      await tg(env, "setMyCommands", {
+        commands: [
+          { command: "start", description: "Turn on payment alerts" },
+          { command: "status", description: "Show which vault you're watching" },
+          { command: "stop", description: "Turn off alerts" },
+        ],
+      });
+      return Response.json({ webhook: hook });
+    }
+    const subs = await getSubs(env);
+    return Response.json({ ok: true, bot: "Ally alerts", vaults: Object.keys(subs).length });
+  },
+
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(checkPayments(env).catch((e) => console.error("check", e)));
+  },
+};
+
+// ---------- Telegram ----------
+async function tg(env, method, body) {
+  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const j = await res.json();
+  if (!j.ok) throw new Error(`${method}: ${j.description}`);
+  return j.result;
+}
+const send = (env, chat, text) => tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true });
+
+async function onUpdate(update, env) {
+  const msg = update.message;
+  if (!msg?.text) return;
+  const chat = msg.chat.id;
+  const { cmd, vault } = parseCommand(msg.text);
+
+  if (cmd === "start" || cmd === "watch") {
+    if (!vault) {
+      return send(env, chat, [
+        "Hi! I'm the Ally bot. I message you the moment a client pays one of your invoices.",
+        "",
+        `Open your dashboard (${env.APP_URL}) and tap "Get Telegram alerts".`,
+        "Or send: /watch <your vault id, C…>",
+      ].join("\n"));
+    }
+    if (!(await isVault(env, vault))) {
+      return send(env, chat, "That doesn't look like an Ally vault on testnet. Check the id on your dashboard.");
+    }
+    const subs = await getSubs(env);
+    const list = (subs[vault] ||= []);
+    if (!list.includes(chat)) list.push(chat);
+    await env.ALLY.put("subs", JSON.stringify(subs));
+    return send(env, chat, `✅ Alerts on for vault ${shortVault(vault)}.\nI'll message you here whenever an invoice gets paid. Send /stop to turn alerts off.`);
+  }
+  if (cmd === "stop") {
+    const subs = await getSubs(env);
+    for (const v of Object.keys(subs)) {
+      subs[v] = subs[v].filter((c) => c !== chat);
+      if (!subs[v].length) delete subs[v];
+    }
+    await env.ALLY.put("subs", JSON.stringify(subs));
+    return send(env, chat, "Alerts off. Tap \"Get Telegram alerts\" on your dashboard to turn them back on.");
+  }
+  if (cmd === "status") {
+    const subs = await getSubs(env);
+    const mine = Object.keys(subs).filter((v) => subs[v].includes(chat));
+    return send(env, chat, mine.length ? `Watching:\n${mine.map((v) => `• ${v}`).join("\n")}` : "Not watching any vault yet.");
+  }
+  return send(env, chat, "Commands: /status, /stop. To add a vault, use \"Get Telegram alerts\" on your dashboard.");
+}
+
+// ---------- storage ----------
+async function getSubs(env) {
+  return (await env.ALLY.get("subs", "json")) || {};
+}
+
+// ---------- Stellar RPC ----------
+async function rpc(env, method, params) {
+  const res = await fetch(env.RPC_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const j = await res.json();
+  if (j.error) throw new Error(`${method}: ${j.error.message || JSON.stringify(j.error)}`);
+  return j.result;
+}
+
+async function simulateInvoice(env, vault, invoiceId) {
+  const transaction = invoiceReadTx({ readAccount: env.READ_ACCOUNT, passphrase: env.NETWORK_PASSPHRASE, vault, invoiceId });
+  const r = await rpc(env, "simulateTransaction", { transaction });
+  if (r.error || !r.results?.[0]?.xdr) throw new Error(r.error || "simulation returned no result");
+  return decodeInvoice(r.results[0].xdr);
+}
+
+async function isVault(env, vault) {
+  try {
+    await simulateInvoice(env, vault, 1); // invoice #1 may not exist yet...
+    return true;
+  } catch (e) {
+    // ...a real vault then fails with its own InvoiceNotFound error (#2).
+    return /Error\(Contract, #2\)/.test(String(e.message));
+  }
+}
+
+async function checkPayments(env) {
+  const subs = await getSubs(env);
+  const vaults = Object.keys(subs);
+  if (!vaults.length) return;
+  const latest = (await rpc(env, "getLatestLedger", {})).sequence;
+  for (let i = 0; i < vaults.length; i += 25) {
+    const filters = creditFilters(vaults.slice(i, i + 25));
+    let params = { startLedger: latest - LOOKBACK_LEDGERS, filters, pagination: { limit: 100 } };
+    for (let page = 0; page < 10; page++) {
+      const r = await rpc(env, "getEvents", params);
+      for (const ev of r.events || []) {
+        const c = decodeCredit(ev);
+        if (!c) continue;
+        const key = `sent:${c.id}`;
+        if (await env.ALLY.get(key)) continue;
+        const invoice = await simulateInvoice(env, c.vault, c.invoiceId);
+        const text = paidText({ ...c, invoice, explorer: env.EXPLORER, appUrl: env.APP_URL });
+        for (const chat of subs[c.vault] || []) {
+          await send(env, chat, text).catch((e) => console.error(`send ${chat}`, e.message));
+        }
+        await env.ALLY.put(key, "1", { expirationTtl: 172800 });
+        console.log(`alert ${c.vault.slice(0, 6)} #${c.invoiceId} ${c.amount}`);
+      }
+      if ((r.events || []).length < 100) break;
+      params = { filters, pagination: { cursor: r.cursor, limit: 100 } };
+    }
+  }
+}
