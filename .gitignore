@@ -4,3 +4,4 @@ node_modules/
 app/data/
 .soroban/
 .stellar/
+web/dist/

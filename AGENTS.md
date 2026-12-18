@@ -9,6 +9,7 @@ Instructions for AI agents and judges running this repo.
   event decoding (`decode.js`), reconciler (`reconciler.js`), alerts (`notify.js`).
 - `app/scripts/demo.js` — end-to-end testnet demo.
 - `app/test/` — offline tests (no network).
+- `web/` — Vite web app: dashboard (`index.html`, `src/dashboard.js`) and pay page (`pay.html`, `src/pay.js`). Testnet config in `src/testnet.json` (written by `npm run setup:testnet`).
 - `deployments/` — written by the demo: contract ids and transaction links.
 
 ## Commands

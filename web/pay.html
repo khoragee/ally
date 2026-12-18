@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pay invoice · Ally</title>
+  <link rel="icon" href="/favicon.svg" />
+</head>
+<body>
+  <nav class="top">
+    <a class="logo" href="/"><span class="logo-mark"></span>Ally</a>
+    <div class="nav-right"><span class="label"><span class="dot warn"></span>Testnet</span></div>
+  </nav>
+
+  <main class="pay-wrap">
+    <div id="loading" class="empty">Loading invoice…</div>
+    <div id="notfound" class="hide" style="max-width:520px">
+      <h2>Invoice not found</h2>
+      <p class="muted">This link may be wrong or the invoice may not exist. Ask the sender for a new link.</p>
+    </div>
+
+    <section id="inv" class="hide">
+      <div class="pay-head">
+        <div>
+          <span class="label">Invoice <span id="i-id" class="mono"></span> · to <a id="i-vault" class="mono" target="_blank" rel="noopener"></a></span>
+          <h2 id="i-label" style="margin:10px 0 0"></h2>
+        </div>
+        <span id="i-status" class="status"></span>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="amount"><span id="i-due"></span><small>TUSD due</small></div>
+        <div class="bar"><div id="i-bar" style="width:0%"></div></div>
+        <div class="muted mono" style="font-size:13px"><span id="i-paid"></span> paid of <span id="i-amount"></span></div>
+        <div id="i-pending" class="notice hide"></div>
+      </div>
+
+      <div id="pay-options" class="grid two">
+        <div class="card">
+          <span class="label">Option 1 · One tap</span>
+          <h3 style="margin-top:10px">Pay right here</h3>
+          <p class="muted" style="font-size:14px">Your payment is recorded on the invoice the moment it's confirmed (about 5 seconds).</p>
+          <div id="w-none" class="btn-row">
+            <button id="w-test" class="btn">Use a test wallet</button>
+            <button id="w-varial" class="btn secondary">Connect Varial</button>
+          </div>
+          <div id="w-on" class="hide">
+            <p class="muted" style="font-size:14px;margin-bottom:12px"><span id="w-who" class="pill"></span> Balance <span id="w-bal" class="mono">–</span> TUSD</p>
+            <label class="field"><span>Amount to pay (TUSD)</span><input id="p-amount" inputmode="decimal" /></label>
+            <div class="btn-row">
+              <button id="p-pay" class="btn">Pay now</button>
+              <button id="p-faucet" class="btn secondary">Get 500 test dollars</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="label">Option 2 · Any wallet</span>
+          <h3 style="margin-top:10px">Send to this invoice's address</h3>
+          <canvas id="qr" class="qr"></canvas>
+          <div id="w-addr" class="addr"></div>
+          <div class="btn-row" style="margin-top:12px"><button id="copy-addr" class="btn ghost small">Copy address</button></div>
+          <p class="muted" style="font-size:13px;margin-top:12px">Send TUSD on Stellar testnet. This address belongs to this invoice only, so no memo is needed. Works with Varial 5.52+.</p>
+        </div>
+      </div>
+
+      <div id="paid-banner" class="card hide" style="text-align:center;padding:40px">
+        <span class="label"><span class="dot"></span>Paid in full</span>
+        <h2 style="margin-top:12px">Thank you. This invoice is paid.</h2>
+        <p class="muted" style="margin:0 auto">The payment is recorded on Stellar. You can close this page.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>Ally · payments matched on Stellar · <a href="https://github.com/khoragee/ally" target="_blank" rel="noopener">Source</a></footer>
+  <div id="toast"></div>
+  <script type="module" src="/src/pay.js"></script>
+</body>
+</html>

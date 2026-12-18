@@ -1,0 +1,67 @@
+// One-time testnet setup for the web app. Run from web/: npm run setup:testnet
+//
+// - Reads the vault deployed by `npm run demo` (deployments/testnet.json) and
+//   takes its code hash, so the web app can create new vaults from the same
+//   code without uploading it again.
+// - Creates a fresh issuer for the test dollar "TUSD" and deploys its asset
+//   contract. The issuer secret goes into src/testnet.json so the in-app
+//   faucet can hand out test dollars. TESTNET ONLY: never do this on mainnet.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  Asset, BASE_FEE, Keypair, Networks, Operation, TransactionBuilder, hash, rpc,
+} from "@stellar/stellar-sdk";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..", "..");
+const RPC = "https://soroban-testnet.stellar.org";
+const FRIENDBOT = "https://friendbot.stellar.org";
+const server = new rpc.Server(RPC);
+
+async function main() {
+  const dep = JSON.parse(fs.readFileSync(path.join(root, "deployments", "testnet.json"), "utf8"));
+  const wasm = await server.getContractWasmByContractId(dep.vault.id);
+  const wasmHash = Buffer.from(hash(Buffer.from(wasm))).toString("hex");
+  console.log(`vault code hash ${wasmHash} (from ${dep.vault.id})`);
+
+  const issuer = Keypair.random();
+  await server.requestAirdrop(issuer.publicKey(), FRIENDBOT);
+  const asset = new Asset("TUSD", issuer.publicKey());
+  const acct = await server.getAccount(issuer.publicKey());
+  const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.createStellarAssetContract({ asset }))
+    .setTimeout(60)
+    .build();
+  const prepared = await server.prepareTransaction(tx);
+  prepared.sign(issuer);
+  const sent = await server.sendTransaction(prepared);
+  const done = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (done.status !== "SUCCESS") throw new Error(`asset contract deploy ${done.status}`);
+  const tokenId = asset.contractId(Networks.TESTNET);
+  console.log(`test dollar TUSD:${issuer.publicKey()}\nasset contract ${tokenId}`);
+
+  const out = {
+    network: "testnet",
+    rpcUrl: RPC,
+    friendbot: FRIENDBOT,
+    passphrase: Networks.TESTNET,
+    explorer: "https://stellar.expert/explorer/testnet",
+    wasmHash,
+    token: {
+      code: "TUSD",
+      issuer: issuer.publicKey(),
+      // Testnet faucet key. Public on purpose; it only controls a test token.
+      issuerSecret: issuer.secret(),
+      contractId: tokenId,
+    },
+    demoVault: dep.vault.id,
+  };
+  fs.writeFileSync(path.join(here, "..", "src", "testnet.json"), JSON.stringify(out, null, 2) + "\n");
+  console.log("wrote web/src/testnet.json");
+}
+
+main().catch((e) => {
+  console.error(`setup failed: ${e.message}`);
+  process.exit(1);
+});

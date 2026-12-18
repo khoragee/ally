@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ally: one Stellar address per invoice</title>
+  <meta name="description" content="Give every invoice its own Stellar address. Payments match themselves." />
+  <link rel="icon" href="/favicon.svg" />
+</head>
+<body>
+  <nav class="top">
+    <a class="logo" href="/"><span class="logo-mark"></span>Ally</a>
+    <div class="nav-right">
+      <span class="label"><span class="dot warn"></span>Testnet</span>
+      <span id="who" class="pill hide"></span>
+      <button id="signout" class="btn ghost small hide">Disconnect</button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- not connected -->
+    <section id="v-start" class="hero hide">
+      <div>
+        <span class="label"><span class="dot"></span>Built on Stellar · Bell upgrade</span>
+        <h1 style="margin-top:18px">Get paid. Know <em>exactly</em> who paid.</h1>
+        <p>Every invoice gets its own Stellar address. Clients pay it from any wallet, and Ally matches the payment to the invoice for you. No memos, no screenshots, no guessing.</p>
+        <div class="btn-row">
+          <button id="start-test" class="btn">Try it with a test wallet</button>
+          <button id="start-varial" class="btn secondary">Connect Varial</button>
+        </div>
+        <p class="muted" style="font-size:13.5px;margin-top:14px">Runs on Stellar testnet with test dollars. Nothing here is real money.</p>
+      </div>
+      <div class="card">
+        <ol class="steps">
+          <li><strong>Create an invoice.</strong> Ally gives it its own address.</li>
+          <li><strong>Send the pay link</strong> to your client.</li>
+          <li><strong>They pay</strong> from any wallet, or in one tap on the pay page.</li>
+          <li><strong>Ally matches it.</strong> The invoice flips to Paid, partial and over-payments included.</li>
+        </ol>
+        <div class="notice"><span class="label">How</span><br />One smart contract holds the money. Each invoice address is that contract plus an invoice number (a CAP-84 muxed address, <span class="mono">W…</span>).</div>
+      </div>
+    </section>
+
+    <!-- connected, no vault -->
+    <section id="v-novault" class="hide" style="max-width:620px;margin:40px auto">
+      <span class="label">Step 1 of 1</span>
+      <h2 style="margin-top:12px">Create your Ally vault</h2>
+      <p class="muted">Your vault is your own smart contract. All your invoices pay into it, and only you can move money out.</p>
+      <div class="btn-row"><button id="create-vault" class="btn">Create my vault</button></div>
+      <details style="margin-top:28px">
+        <summary class="muted" style="cursor:pointer">I already have a vault</summary>
+        <div class="inline" style="margin-top:12px">
+          <input id="existing-id" placeholder="C… vault contract id" />
+          <button id="use-existing" class="btn secondary">Use it</button>
+        </div>
+      </details>
+    </section>
+
+    <!-- dashboard -->
+    <section id="v-dash" class="hide">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:24px">
+        <div>
+          <span class="label">Your vault · <a id="vault-link" class="mono" target="_blank" rel="noopener"></a></span>
+          <h2 style="margin:10px 0 0">Invoices</h2>
+        </div>
+        <div class="btn-row">
+          <button id="sync" class="btn secondary">Check for payments</button>
+        </div>
+      </div>
+
+      <div class="grid stats">
+        <div class="card"><span class="label">Received</span><div id="s-credited" class="stat-value">–</div></div>
+        <div class="card"><span class="label">In vault</span><div id="s-balance" class="stat-value">–</div></div>
+        <div class="card"><span class="label">Unassigned</span><div id="s-unalloc" class="stat-value">–</div></div>
+        <div class="card"><span class="label">Paid out</span><div id="s-out" class="stat-value">–</div></div>
+      </div>
+
+      <div class="grid two">
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>For</th><th class="num">Due</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead>
+              <tbody id="rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="card">
+            <h3>New invoice</h3>
+            <form id="new-inv">
+              <label class="field"><span>What it's for</span><input id="inv-label" maxlength="80" placeholder="Logo design for Acme" required /></label>
+              <label class="field"><span>Amount (TUSD)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /></label>
+              <button class="btn" type="submit">Create invoice</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Cash out</h3>
+            <p class="muted" style="font-size:14px">Move money from your vault to your wallet. On mainnet this would go to a Naira cash-out partner.</p>
+            <div class="inline"><input id="out-amount" inputmode="decimal" placeholder="Amount" /><button id="cashout" class="btn secondary">Send</button></div>
+            <p class="muted" style="font-size:13px;margin:12px 0 0">Wallet balance: <span id="w-balance" class="mono">–</span> TUSD</p>
+          </div>
+          <div class="card">
+            <h3>Activity</h3>
+            <ul id="log" class="log"><li class="muted">Nothing yet.</li></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Ally · Stellar Hacks: Full Orbit · <a href="https://github.com/khoragee/ally" target="_blank" rel="noopener">Source</a></footer>
+  <div id="toast"></div>
+  <script type="module" src="/src/dashboard.js"></script>
+</body>
+</html>

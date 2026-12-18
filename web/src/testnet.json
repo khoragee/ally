@@ -1,0 +1,16 @@
+{
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "friendbot": "https://friendbot.stellar.org",
+  "passphrase": "Test SDF Network ; September 2015",
+  "explorer": "https://stellar.expert/explorer/testnet",
+  "wasmHash": "",
+  "token": {
+    "code": "TUSD",
+    "issuer": "GD2CWPG65OE56ELO7WFTIFK4NT4QLKLPYBU4XQBI42SBSUJN6YCBS7Q3",
+    "issuerSecret": "",
+    "contractId": "CCETR5HLNDBMPXEDDYHD7ILYMMNFBTFPLNYSVLSUSBF5ZJZEVWEWHH4Z"
+  },
+  "demoVault": "CCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAJ7",
+  "_note": "Placeholder. Run `npm run setup:testnet` once to fill in wasmHash and a faucet issuer."
+}

@@ -50,7 +50,7 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Telegram alerts | Done; sends when `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, prints otherwise. |
 | Demo token | **TUSD is a test token issued by the demo, not real USDC.** Point `TOKEN_CONTRACT_ID` at USDC's contract to use real USDC. |
 | Reconciler trust | The reconciler is a trusted off-chain key. CAP-84 deliberately keeps the muxed id out of contract storage, so on-chain matching for W-address transfers isn't possible. The cap above limits the damage a bad reconciler could do. |
-| Dashboard / pay page | Not built yet. |
+| Web app (dashboard + pay page) | Done (`web/`). Test wallet in the browser or Varial. The vault owner is also its reconciler, so the dashboard matches W-address payments itself; no server needed. |
 | Naira cash-out (SEP-24) | Not built yet. `payout` already supports anchor muxed addresses. |
 | Yield on idle funds (Blend) | Not built yet. |
 
@@ -72,6 +72,20 @@ npm run demo                    # full flow on testnet, ~2 minutes, no keys need
 creates 3 invoices, pays them in different ways (exact, partial then complete, direct with overpayment,
 one stray transfer), reconciles, refunds the overpayment and pays out. It prints every transaction's
 stellar.expert link and saves them to `deployments/testnet.json`.
+
+### Web app
+
+```bash
+cd web && npm install
+npm run setup:testnet   # once: reads the demo vault's code hash, creates the test-dollar faucet
+npm run dev             # http://localhost:5173
+```
+
+- **Dashboard** (`/`): connect a test wallet or Varial, create your vault, create invoices, copy pay links, see payments matched, refund, cash out.
+- **Pay page** (`/pay.html?v=<vault>&i=<id>`): what the client sees. Pay in one tap (direct `pay()`), or send to the invoice's W-address from any wallet (QR + copy).
+- `npm run build` outputs a static site in `web/dist` (deploy anywhere, e.g. Vercel with root `web`).
+
+The test-dollar faucet key is in `web/src/testnet.json` on purpose: it only controls a testnet token.
 
 ### Running the reconciler against your own vault
 
