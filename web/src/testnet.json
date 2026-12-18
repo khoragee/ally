@@ -4,13 +4,12 @@
   "friendbot": "https://friendbot.stellar.org",
   "passphrase": "Test SDF Network ; September 2015",
   "explorer": "https://stellar.expert/explorer/testnet",
-  "wasmHash": "",
+  "wasmHash": "073696b4b561dfea936d28ca99a3141afc2436093b2cebae6c72692eab7315b5",
   "token": {
     "code": "TUSD",
-    "issuer": "GD2CWPG65OE56ELO7WFTIFK4NT4QLKLPYBU4XQBI42SBSUJN6YCBS7Q3",
-    "issuerSecret": "",
-    "contractId": "CCETR5HLNDBMPXEDDYHD7ILYMMNFBTFPLNYSVLSUSBF5ZJZEVWEWHH4Z"
+    "issuer": "GCNN2SX2G263PYBOXS3L7EAXRTVP4BDJR566VFLCEHZHWJ75B7COJQUN",
+    "issuerSecret": "SDXHYEN5APHUT3AGDGPPH2SMS3TA3GODSZZFCV5X6BEXDXC3GGMZEVZU",
+    "contractId": "CB2LOY7RDGFX6K7AEU45TX7VNB5CWTKOAQKTSYRF3EJKLBNCQGEKVSAX"
   },
-  "demoVault": "CCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAJ7",
-  "_note": "Placeholder. Run `npm run setup:testnet` once to fill in wasmHash and a faucet issuer."
+  "demoVault": "CCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAJ7"
 }
