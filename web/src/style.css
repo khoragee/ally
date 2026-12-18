@@ -88,7 +88,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 56px 32px 96px; }
 
 /* forms */
 label.field { display: block; margin-bottom: 14px; }
-label.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+label.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 input {
   width: 100%; font: 15px var(--font); color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; outline: none;
