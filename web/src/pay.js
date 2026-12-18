@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { contractUrl, ensureTrustline, faucet, fromUnits, invoiceAddress, server, short, toUnits, tokenBalance, txUrl, vaultToken } from "./net.js";
 import { connect, lastKind } from "./wallet.js";
 import { getInvoice, incomingTransfers, payDirect } from "./vault.js";
+import { anchorInfo, authenticate, openForm, startDeposit, waitFor } from "./anchor.js";
 import { $, busy, copy, statusOf, toast } from "./ui.js";
 
 const q = new URLSearchParams(location.search);
@@ -85,19 +86,25 @@ $("#p-faucet").onclick = (e) => busy(e.currentTarget, async () => {
     toast("500 test dollars added");
     return refreshBalance();
   }
-  // USDC: the wallet opts in, then the user takes free test USDC from Circle's faucet.
+  // USDC: add money through Stellar's test anchor (SEP-10 sign-in + SEP-24 deposit).
   await ensureTrustline(wallet, token);
   const help = $("#usdc-help");
-  help.classList.remove("hide");
-  help.innerHTML = `Your wallet can now hold ${token.code}. Get free test ${token.code}:<br />
-    1. Copy your wallet address: <button id="copy-w" class="btn ghost small">Copy</button><br />
-    2. Open <a href="${token.faucet}" target="_blank" rel="noopener">Circle's faucet</a>, choose <strong>Stellar Testnet</strong>, paste it.<br />
-    3. Come back here: your balance updates by itself.`;
-  $("#copy-w").onclick = () => copy(wallet.address, "Wallet address copied");
-  const timer = setInterval(async () => {
-    await refreshBalance().catch(() => {});
-    if ($("#p-faucet").classList.contains("hide")) { clearInterval(timer); help.classList.add("hide"); toast(`${token.code} received`); }
-  }, 6000);
+  const say = (html) => { help.classList.remove("hide"); help.innerHTML = html; };
+  say("Signing in to Stellar's test anchor…");
+  const info = await anchorInfo(token.anchor);
+  const jwt = await authenticate(wallet, info);
+  const amount = $("#p-amount").value.replace(/,/g, "") || "20";
+  const d = await startDeposit(info, jwt, { token, account: wallet.address, amount });
+  const popup = openForm(d.url);
+  say(`Fill in the test anchor's form to "deposit" ${amount} ${token.code} (test only, no real money):
+    <a href="${d.url}" target="_blank" rel="noopener">${popup ? "reopen the form" : "open the form"}</a>. Waiting…`);
+  await waitFor(info, jwt, d.id, ["completed"], {
+    onStatus: (t) => {
+      if (t.status !== "incomplete") say(`Anchor status: ${t.status.replace(/_/g, " ")}…`);
+    },
+  });
+  say(`${token.code} received from the anchor ✓`);
+  await refreshBalance();
 });
 $("#p-amount").oninput = (e) => (e.currentTarget.dataset.auto = "0");
 $("#p-pay").onclick = (e) => busy(e.currentTarget, async () => {
@@ -128,7 +135,7 @@ $("#copy-addr").onclick = () => copy(wAddr, "Address copied");
   }
   token = await vaultToken(vaultId);
   document.querySelectorAll(".tok").forEach((el) => (el.textContent = token.code));
-  $("#p-faucet").textContent = token.faucet === "issuer" ? "Get 500 test dollars" : `Get test ${token.code}`;
+  $("#p-faucet").textContent = token.faucet === "issuer" ? "Get 500 test dollars" : `Add test ${token.code} (anchor)`;
   wAddr = invoiceAddress(vaultId, id);
   $("#w-addr").textContent = wAddr;
   $("#i-vault").textContent = short(vaultId, 6);

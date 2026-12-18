@@ -62,7 +62,7 @@ async function main() {
       [tokenId]: { code: "TUSD", name: "Test dollars", issuer: issuer.publicKey(), faucet: "issuer", anchor: null },
       CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA: {
         code: "USDC", name: "USDC (testnet)", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-        faucet: "https://faucet.circle.com", anchor: "testanchor.stellar.org",
+        faucet: "anchor", anchor: "testanchor.stellar.org",
       },
     },
   };

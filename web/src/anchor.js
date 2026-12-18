@@ -57,6 +57,17 @@ export async function startWithdraw(info, jwt, { token, account, amount }) {
   return r;
 }
 
+// SEP-24: start an interactive deposit (money in: "bank" → wallet). Returns { id, url }.
+export async function startDeposit(info, jwt, { token, account, amount }) {
+  const r = await fetch(`${info.sep24}/transactions/deposit/interactive`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${jwt}` },
+    body: JSON.stringify({ asset_code: token.code, asset_issuer: token.issuer, account, amount: String(amount), lang: "en" }),
+  }).then((x) => x.json());
+  if (!r.url || !r.id) throw new Error(r.error || "The partner couldn't start a deposit.");
+  return r;
+}
+
 export async function getTransaction(info, jwt, id) {
   const r = await fetch(`${info.sep24}/transaction?id=${encodeURIComponent(id)}`, {
     headers: { authorization: `Bearer ${jwt}` },

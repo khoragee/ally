@@ -24,7 +24,7 @@
       "code": "USDC",
       "name": "USDC (testnet)",
       "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-      "faucet": "https://faucet.circle.com",
+      "faucet": "anchor",
       "anchor": "testanchor.stellar.org"
     }
   }

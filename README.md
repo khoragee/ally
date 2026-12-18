@@ -53,7 +53,7 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Demo token | **TUSD is a test token issued by the demo, not real USDC.** Point `TOKEN_CONTRACT_ID` at USDC's contract to use real USDC. |
 | Reconciler trust | The reconciler is a trusted off-chain key. CAP-84 deliberately keeps the muxed id out of contract storage, so on-chain matching for W-address transfers isn't possible. The cap above limits the damage a bad reconciler could do. |
 | Web app (dashboard + pay page) | Done (`web/`). Test wallet in the browser or Varial. The vault owner is also its reconciler, so the dashboard matches W-address payments itself; no server needed. |
-| Currencies | Each vault picks one at creation: **TUSD** (in-app faucet, for quick testing) or **testnet USDC** (Circle's). |
+| Currencies | Each vault picks one at creation: **TUSD** (in-app faucet, for quick testing) or **testnet USDC**. Payers add test USDC through Stellar's test anchor (SEP-24 deposit), the same partner that handles the cash-out. |
 | Bank cash-out (SEP-10 + SEP-24) | Done for USDC vaults (`web/src/anchor.js`): vault → wallet, sign in to the anchor, the anchor's own form, send with memo, track until paid. On testnet the anchor is Stellar's `testanchor.stellar.org`; on mainnet it would be a licensed Naira anchor. |
 | Yield on idle funds (Blend) | Not built yet. |
 
