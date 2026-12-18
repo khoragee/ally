@@ -6,6 +6,7 @@ import {
   savedVault, syncPayments, totals, useExistingVault,
 } from "./vault.js";
 import { $, busy, copy, esc, statusOf, toast } from "./ui.js";
+import { TELEGRAM_BOT } from "./settings.js";
 
 let wallet = null;
 let vault = null;
@@ -43,6 +44,10 @@ async function openDashboard() {
   const a = $("#vault-link");
   a.textContent = short(vault.id, 6);
   a.href = contractUrl(vault.id);
+  if (TELEGRAM_BOT) {
+    $("#tg-card").classList.remove("hide");
+    $("#tg-link").href = `https://t.me/${TELEGRAM_BOT}?start=${vault.id}`;
+  }
   await refresh();
   sync(true);
 }

@@ -1,0 +1,10 @@
+{
+  "name": "ally",
+  "private": true,
+  "description": "Root scripts for hosting the Telegram bot (e.g. on Railway).",
+  "scripts": {
+    "build": "cd app && npm ci",
+    "start": "cd app && node src/bot.js"
+  },
+  "engines": { "node": ">=20" }
+}

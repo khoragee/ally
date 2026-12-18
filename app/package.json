@@ -5,7 +5,8 @@
   "scripts": {
     "demo": "node scripts/demo.js",
     "reconcile": "node src/reconciler.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "bot": "node src/bot.js"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"

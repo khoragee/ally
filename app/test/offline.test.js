@@ -101,3 +101,36 @@ test("direct pay() credit event is recognised", async () => {
   const notDirect = { ...e, value: nativeToScVal({ amount: nativeToScVal(1n, { type: "i128" }), direct: false }) };
   assert.equal(isDirectCredit(notDirect), false);
 });
+
+test("bot: /start deep link, alert text, filters, store", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { parseStartArg, paidText, creditFilters, makeStore } = await import("../src/bot.js");
+
+  assert.deepEqual(parseStartArg(`/start ${vault}`), { cmd: "start", vault, raw: vault });
+  assert.equal(parseStartArg("/start").vault, null);
+  assert.equal(parseStartArg("/watch nope").vault, null);
+  assert.equal(parseStartArg("hello"), null);
+
+  const invoice = { amount: 500000000n, paid: 500000000n, refunded: 0n, status: "Paid", label: "Logo design" };
+  const txt = paidText({ amount: 500000000n, invoice, invoiceId: 1n, direct: true, txHash: "ab", explorer: "https://x", appUrl: "https://app" });
+  assert.match(txt, /You got paid 50 TUSD/);
+  assert.match(txt, /Invoice #1: Logo design/);
+  assert.match(txt, /Paid in full/);
+  const partial = paidText({ amount: 200000000n, invoice: { ...invoice, paid: 200000000n, status: "Open" }, invoiceId: 1n, direct: false, txHash: "ab", explorer: "https://x" });
+  assert.match(partial, /20 of 50 paid, 30 still due/);
+
+  const many = Array.from({ length: 7 }, (_, i) => StrKey.encodeContract(Buffer.alloc(32, i + 10)));
+  const f = creditFilters(many);
+  assert.equal(f.length, 2);
+  assert.equal(f[0].contractIds.length, 5);
+
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ally-")), "bot.json");
+  const s = makeStore(file);
+  s.add(vault, 42); s.add(vault, 42); s.add(vault, 7);
+  assert.deepEqual(s.chatsOf(vault), [42, 7]);
+  assert.deepEqual(makeStore(file).vaultsOf(7), [vault]); // persisted
+  s.remove(42);
+  assert.deepEqual(s.chatsOf(vault), [7]);
+});

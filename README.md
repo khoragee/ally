@@ -49,7 +49,7 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Vault contract | Done. 11 unit tests (`cargo test`). |
 | W-address encoding, event decoding, alert text | Done. 9 offline tests (`npm test`). |
 | Reconciler (`getEvents` poller + `record_payment`) | Done; runs in the demo. |
-| Telegram alerts | Done; sends when `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, prints otherwise. |
+| Telegram alerts | Done (`app/src/bot.js`). Holds no keys: watches each subscribed vault's `payment_credited` events and messages the owner. Subscribe from the dashboard's "Get Telegram alerts" button. |
 | Demo token | **TUSD is a test token issued by the demo, not real USDC.** Point `TOKEN_CONTRACT_ID` at USDC's contract to use real USDC. |
 | Reconciler trust | The reconciler is a trusted off-chain key. CAP-84 deliberately keeps the muxed id out of contract storage, so on-chain matching for W-address transfers isn't possible. The cap above limits the damage a bad reconciler could do. |
 | Web app (dashboard + pay page) | Done (`web/`). Test wallet in the browser or Varial. The vault owner is also its reconciler, so the dashboard matches W-address payments itself; no server needed. |
@@ -88,6 +88,12 @@ npm run dev             # http://localhost:5173
 - `npm run build` outputs a static site in `web/dist` (deploy anywhere, e.g. Vercel with root `web`).
 
 The test-dollar faucet key is in `web/src/testnet.json` on purpose: it only controls a testnet token.
+
+### Telegram bot
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+2. Run it: `cd app && TELEGRAM_BOT_TOKEN=... npm run bot` (or host it: the repo root's `npm start` runs it; set `TELEGRAM_BOT_TOKEN` and, for saved subscriptions, `DATA_DIR` on a volume).
+3. Put the bot's username in `web/src/settings.js` so the dashboard shows the "Get Telegram alerts" button.
 
 ### Running the reconciler against your own vault
 

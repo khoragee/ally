@@ -6,7 +6,7 @@ Instructions for AI agents and judges running this repo.
 
 - `contracts/ally_vault/` — Soroban vault contract (Rust, soroban-sdk 30). Tests in `src/test.rs`.
 - `app/src/` — Node.js: config, RPC helpers (`chain.js`), W-address helpers (`waddr.js`),
-  event decoding (`decode.js`), reconciler (`reconciler.js`), alerts (`notify.js`).
+  event decoding (`decode.js`), reconciler (`reconciler.js`), alerts (`notify.js`), Telegram bot (`bot.js`).
 - `app/scripts/demo.js` — end-to-end testnet demo.
 - `app/test/` — offline tests (no network).
 - `web/` — Vite web app: dashboard (`index.html`, `src/dashboard.js`) and pay page (`pay.html`, `src/pay.js`). Testnet config in `src/testnet.json` (written by `npm run setup:testnet`).
