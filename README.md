@@ -2,6 +2,8 @@
 
 **One Stellar address per invoice. Payments match themselves.**
 
+**Live demo (testnet): [useallya.vercel.app](https://useallya.vercel.app)**. Click "Try it with a test wallet", create a vault and an invoice, then open its pay link in another tab and pay it.
+
 Ally gives every invoice its own deposit address, but all the money lands in one Soroban contract.
 A client pays the invoice's address from any wallet; Ally reads which invoice it was for,
 credits it on-chain and sends the freelancer a "you got paid" alert.
