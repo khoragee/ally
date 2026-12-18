@@ -86,7 +86,7 @@ Filled in by `npm run demo` (`deployments/testnet.json`).
 
 | Network | Vault contract | Transactions |
 | --- | --- | --- |
-| testnet | _run the demo_ | _see deployments/testnet.json_ |
+| testnet | [CCYMEW32…WAJ7](https://stellar.expert/explorer/testnet/contract/CCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAJ7) | 15 txs in [deployments/testnet.json](deployments/testnet.json), e.g. [payout](https://stellar.expert/explorer/testnet/tx/37c4d3055b70b845618f11940d796d121d2994beb70da1ddb6cfd3d568292db3) |
 
 ## Contract interface
 
