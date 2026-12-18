@@ -1,0 +1,110 @@
+{
+  "network": "testnet",
+  "createdAt": "2026-12-18T08:49:32.172Z",
+  "vault": {
+    "id": "CCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAJ7",
+    "url": "https://stellar.expert/explorer/testnet/contract/CCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAJ7"
+  },
+  "token": {
+    "id": "CCETR5HLNDBMPXEDDYHD7ILYMMNFBTFPLNYSVLSUSBF5ZJZEVWEWHH4Z",
+    "asset": "TUSD:GD2CWPG65OE56ELO7WFTIFK4NT4QLKLPYBU4XQBI42SBSUJN6YCBS7Q3",
+    "note": "test token, not real USDC"
+  },
+  "invoices": [
+    {
+      "id": 1,
+      "label": "Logo design - Acme Ltd",
+      "amount": "150",
+      "address": "WCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAAAAAAAAAAAAHY2E"
+    },
+    {
+      "id": 2,
+      "label": "Website build - Berlin Studio",
+      "amount": "400",
+      "address": "WCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAAAAAAAAAAAAKJJE"
+    },
+    {
+      "id": 3,
+      "label": "Video edit - Toronto Media",
+      "amount": "80",
+      "address": "WCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAAAAAAAAAAAAOZYE"
+    }
+  ],
+  "transactions": [
+    {
+      "label": "trustlines",
+      "tx": "1c1bb94639cac95932a2d8fef0889322919e3c84721b7603d9e8edba2aee00b3",
+      "url": "https://stellar.expert/explorer/testnet/tx/1c1bb94639cac95932a2d8fef0889322919e3c84721b7603d9e8edba2aee00b3"
+    },
+    {
+      "label": "mint 1,000 TUSD to each client",
+      "tx": "b0085dd8cff37160238882b957e59e7b461f5a281cce9c8a1be98a3e2ea50853",
+      "url": "https://stellar.expert/explorer/testnet/tx/b0085dd8cff37160238882b957e59e7b461f5a281cce9c8a1be98a3e2ea50853"
+    },
+    {
+      "label": "deploy TUSD asset contract",
+      "tx": "031b1b240f238a109b5663bde0c65422f0a386c1c2946c808508a408a5bccd82",
+      "url": "https://stellar.expert/explorer/testnet/tx/031b1b240f238a109b5663bde0c65422f0a386c1c2946c808508a408a5bccd82"
+    },
+    {
+      "label": "upload vault wasm",
+      "tx": "6defb874e17d1c5077891f11f3bc301373bdefaeb6425594540a266d405c77d0",
+      "url": "https://stellar.expert/explorer/testnet/tx/6defb874e17d1c5077891f11f3bc301373bdefaeb6425594540a266d405c77d0"
+    },
+    {
+      "label": "create vault",
+      "tx": "9321bc324aca8ddaf16c22e3b71738ddde0c9bad2eee081720a7f1e2dcdd1e22",
+      "url": "https://stellar.expert/explorer/testnet/tx/9321bc324aca8ddaf16c22e3b71738ddde0c9bad2eee081720a7f1e2dcdd1e22"
+    },
+    {
+      "label": "invoice #1 Logo design - Acme Ltd (150)",
+      "tx": "4a65aabfe6cbc945e81944a5e6dfef0d64052cfd6e618a73783b9c995f92217d",
+      "url": "https://stellar.expert/explorer/testnet/tx/4a65aabfe6cbc945e81944a5e6dfef0d64052cfd6e618a73783b9c995f92217d"
+    },
+    {
+      "label": "invoice #2 Website build - Berlin Studio (400)",
+      "tx": "2b09492c34888fcf5dbd3f91d4c0e61ded7c2dde85ee928436948e564d94bb64",
+      "url": "https://stellar.expert/explorer/testnet/tx/2b09492c34888fcf5dbd3f91d4c0e61ded7c2dde85ee928436948e564d94bb64"
+    },
+    {
+      "label": "invoice #3 Video edit - Toronto Media (80)",
+      "tx": "bf00f3cac9761dbd4d772c61983dca6e9303a2a4ca152a38bff6a785835d4365",
+      "url": "https://stellar.expert/explorer/testnet/tx/bf00f3cac9761dbd4d772c61983dca6e9303a2a4ca152a38bff6a785835d4365"
+    },
+    {
+      "label": "Acme pays 150 to invoice #1's W-address",
+      "tx": "602a0e5670584ee5ea75d8bf894b163ee3894457ef747adee62bf96b6ff8649f",
+      "url": "https://stellar.expert/explorer/testnet/tx/602a0e5670584ee5ea75d8bf894b163ee3894457ef747adee62bf96b6ff8649f"
+    },
+    {
+      "label": "Berlin pays 250 of 400 to invoice #2's W-address",
+      "tx": "888cb5799f7288aca80864067291d906b7237e9e4b732516ccc235951b88e8b5",
+      "url": "https://stellar.expert/explorer/testnet/tx/888cb5799f7288aca80864067291d906b7237e9e4b732516ccc235951b88e8b5"
+    },
+    {
+      "label": "Toronto pays invoice #3 directly via pay() and overpays by 20",
+      "tx": "9b22d6cd4004dbdabc42221bef8d44ee76ffa3edd2a2ea621839635a69d68abd",
+      "url": "https://stellar.expert/explorer/testnet/tx/9b22d6cd4004dbdabc42221bef8d44ee76ffa3edd2a2ea621839635a69d68abd"
+    },
+    {
+      "label": "Berlin sends 5 to the vault's plain address (no invoice id)",
+      "tx": "75fbecd5df1765fc7c8c51ed37b2ced8f642b9eb9223c874d210db51ce7137ed",
+      "url": "https://stellar.expert/explorer/testnet/tx/75fbecd5df1765fc7c8c51ed37b2ced8f642b9eb9223c874d210db51ce7137ed"
+    },
+    {
+      "label": "Berlin pays 150 more to invoice #2",
+      "tx": "fcdb7083220a441a412d7b2eae8841368167258dc98d805df984a0d2eebe66eb",
+      "url": "https://stellar.expert/explorer/testnet/tx/fcdb7083220a441a412d7b2eae8841368167258dc98d805df984a0d2eebe66eb"
+    },
+    {
+      "label": "refund 20 to Toronto",
+      "tx": "8c720ed7975c090e5d2cca7a2a8806d09161f241910be259d91b696333e842e0",
+      "url": "https://stellar.expert/explorer/testnet/tx/8c720ed7975c090e5d2cca7a2a8806d09161f241910be259d91b696333e842e0"
+    },
+    {
+      "label": "payout 600 to the freelancer's wallet",
+      "tx": "37c4d3055b70b845618f11940d796d121d2994beb70da1ddb6cfd3d568292db3",
+      "url": "https://stellar.expert/explorer/testnet/tx/37c4d3055b70b845618f11940d796d121d2994beb70da1ddb6cfd3d568292db3"
+    }
+  ]
+}
