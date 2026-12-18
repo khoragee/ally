@@ -131,6 +131,9 @@ test("bot: /start deep link, alert text, filters, store", async () => {
   s.add(vault, 42); s.add(vault, 42); s.add(vault, 7);
   assert.deepEqual(s.chatsOf(vault), [42, 7]);
   assert.deepEqual(makeStore(file).vaultsOf(7), [vault]); // persisted
+  assert.equal(s.wasSent("ev-1"), false);
+  s.markSent("ev-1");
+  assert.equal(makeStore(file).wasSent("ev-1"), true); // survives a restart
   s.remove(42);
   assert.deepEqual(s.chatsOf(vault), [7]);
 });

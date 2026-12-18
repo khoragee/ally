@@ -19,7 +19,7 @@ const STATUS = ["Open", "Paid", "Cancelled"];
 
 // ---------- subscriptions (JSON file; set DATA_DIR to a persistent volume) ----------
 export function makeStore(file) {
-  let data = { subs: {}, cursor: null };
+  let data = { subs: {}, cursor: null, sent: [] };
   try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* first run */ }
   const save = () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -43,6 +43,13 @@ export function makeStore(file) {
     vaultsOf: (chat) => Object.keys(data.subs).filter((v) => data.subs[v].includes(chat)),
     chatsOf: (vault) => data.subs[vault] || [],
     vaults: () => Object.keys(data.subs),
+    // Ids of payment events already alerted on (last 1000), so a crash or
+    // restart never sends the same alert twice.
+    wasSent: (id) => (data.sent || []).includes(id),
+    markSent(id) {
+      data.sent = [...(data.sent || []), id].slice(-1000);
+      save();
+    },
     get cursor() { return data.cursor; },
     set cursor(c) { data.cursor = c; save(); },
   };
@@ -131,7 +138,7 @@ async function pollOnce({ server, cfg, store, bot, readAccount, appUrl, log }) {
       const page = await server.getEvents(req);
       for (const ev of page.events) {
         const c = decodeCredit(ev);
-        if (!c) continue;
+        if (!c || store.wasSent(ev.id)) continue;
         const raw = await view(server, cfg, readAccount, c.vault, "get_invoice", [sv.u64(c.invoiceId)]);
         const invoice = {
           amount: BigInt(raw.amount), paid: BigInt(raw.paid), refunded: BigInt(raw.refunded),
@@ -141,6 +148,7 @@ async function pollOnce({ server, cfg, store, bot, readAccount, appUrl, log }) {
         for (const chat of store.chatsOf(c.vault)) {
           await bot.send(chat, text).catch((e) => log(`send to ${chat} failed: ${e.message}`));
         }
+        store.markSent(ev.id);
         log(`alert: ${fromUnits(c.amount)} on ${c.vault.slice(0, 6)}… #${c.invoiceId}`);
       }
       // One cursor for all batches is fine while there are <= 25 vaults.
@@ -217,7 +225,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 6000));
     }
   })();
-  // Telegram long polling.
+  // Telegram long polling: waits up to 30s for a message, so it is idle, not busy.
   let offset = 0;
   for (;;) {
     try {
