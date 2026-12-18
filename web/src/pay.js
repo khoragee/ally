@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { contractUrl, ensureTrustline, faucet, fromUnits, invoiceAddress, server, short, toUnits, tokenBalance, txUrl, vaultToken } from "./net.js";
 import { connect, lastKind } from "./wallet.js";
 import { getInvoice, incomingTransfers, payDirect } from "./vault.js";
-import { anchorInfo, authenticate, openForm, startDeposit, waitFor } from "./anchor.js";
+import { anchorInfo, authenticate, limits, openForm, startDeposit, waitFor } from "./anchor.js";
 import { $, busy, copy, statusOf, toast } from "./ui.js";
 
 const q = new URLSearchParams(location.search);
@@ -93,7 +93,11 @@ $("#p-faucet").onclick = (e) => busy(e.currentTarget, async () => {
   say("Signing in to Stellar's test anchor…");
   const info = await anchorInfo(token.anchor);
   const jwt = await authenticate(wallet, info);
-  const amount = $("#p-amount").value.replace(/,/g, "") || "20";
+  // Stay inside the partner's per-deposit limit (the test anchor allows < 20).
+  const lim = await limits(info, token.code, "deposit");
+  const wanted = Number($("#p-amount").value.replace(/,/g, "")) || 10;
+  const cap = Number.isFinite(lim.max) ? lim.max - 0.0000001 : wanted;
+  const amount = String(Math.max(Math.min(wanted, cap, 10), lim.min || 0.1));
   const d = await startDeposit(info, jwt, { token, account: wallet.address, amount });
   const popup = openForm(d.url);
   say(`Fill in the test anchor's form to "deposit" ${amount} ${token.code} (test only, no real money):

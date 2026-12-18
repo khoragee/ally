@@ -1,6 +1,6 @@
 import "./style.css";
 import { cfg, contractUrl, ensureTrustline, fromUnits, short, toUnits, tokenBalance, tokenOptions, txUrl, vaultToken } from "./net.js";
-import { anchorInfo, authenticate, openForm, sendToAnchor, startWithdraw, waitFor } from "./anchor.js";
+import { anchorInfo, authenticate, limits, openForm, sendToAnchor, startWithdraw, waitFor } from "./anchor.js";
 import { connect, forget, lastKind } from "./wallet.js";
 import {
   cancelInvoice, createInvoice, createVault, forgetVault, listInvoices, payout, refund,
@@ -202,11 +202,14 @@ $("#cashout-bank").onclick = (e) => busy(e.currentTarget, async () => {
   const amount = fromUnits(units).replace(/,/g, "");
   $("#co-steps").innerHTML = "";
 
+  const info = await anchorInfo(token.anchor);
+  const lim = await limits(info, token.code, "withdraw");
+  if (Number(amount) >= lim.max) throw new Error(`The partner allows less than ${lim.max} ${token.code} per cash-out. Try a smaller amount.`);
+  if (Number(amount) < lim.min) throw new Error(`The partner's minimum cash-out is ${lim.min} ${token.code}.`);
   await ensureTrustline(wallet, token);
   const p = await payout(wallet, vault.id, wallet.address, units);
   step(`Moved ${amount} ${token.code} from your vault to your wallet <a class="mono muted" href="${txUrl(p.hash)}" target="_blank" rel="noopener">tx ↗</a>`, "done");
 
-  const info = await anchorInfo(token.anchor);
   const jwt = await authenticate(wallet, info);
   step(`Signed in to the cash-out partner (${esc(info.domain)})`, "done");
 

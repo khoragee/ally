@@ -57,6 +57,17 @@ export async function startWithdraw(info, jwt, { token, account, amount }) {
   return r;
 }
 
+// SEP-24 /info: the partner's per-transaction limits for this currency.
+export async function limits(info, code, kind = "deposit") {
+  try {
+    const i = await fetch(`${info.sep24}/info`).then((r) => r.json());
+    const a = i?.[kind]?.[code] || {};
+    return { min: Number(a.min_amount) || 0, max: Number(a.max_amount) || Infinity };
+  } catch {
+    return { min: 0, max: Infinity };
+  }
+}
+
 // SEP-24: start an interactive deposit (money in: "bank" → wallet). Returns { id, url }.
 export async function startDeposit(info, jwt, { token, account, amount }) {
   const r = await fetch(`${info.sep24}/transactions/deposit/interactive`, {
