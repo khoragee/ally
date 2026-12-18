@@ -27,6 +27,9 @@ export default {
     if (url.pathname === "/setup") {
       // One-time: point Telegram at this worker. Visit /setup?key=<WEBHOOK_SECRET>.
       if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.TELEGRAM_BOT_TOKEN) return Response.json({ ok: false, error: "TELEGRAM_BOT_TOKEN is not set" }, { status: 500 });
+      try {
+      const me = await tg(env, "getMe", {});
       const hook = await tg(env, "setWebhook", {
         url: `${url.origin}/telegram`,
         secret_token: env.WEBHOOK_SECRET,
@@ -40,7 +43,11 @@ export default {
           { command: "stop", description: "Turn off alerts" },
         ],
       });
-      return Response.json({ webhook: hook });
+      return Response.json({ ok: true, bot: `@${me.username}`, webhook: hook });
+      } catch (e) {
+        // Most often: a wrong bot token ("Unauthorized" / "Not Found").
+        return Response.json({ ok: false, error: String(e.message) }, { status: 500 });
+      }
     }
     const subs = await getSubs(env);
     return Response.json({ ok: true, bot: "Ally alerts", vaults: Object.keys(subs).length });
