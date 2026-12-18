@@ -46,6 +46,8 @@
       <span class="label">Step 1 of 1</span>
       <h2 style="margin-top:12px">Create your Ally vault</h2>
       <p class="muted">Your vault is your own smart contract. All your invoices pay into it, and only you can move money out.</p>
+      <span class="label" style="margin:8px 0 10px">Which currency do you want to be paid in?</span>
+      <div id="currency" class="grid" style="grid-template-columns:1fr 1fr;margin:10px 0 22px"></div>
       <div class="btn-row"><button id="create-vault" class="btn">Create my vault</button></div>
       <details style="margin-top:28px">
         <summary class="muted" style="cursor:pointer">I already have a vault</summary>
@@ -90,15 +92,17 @@
             <h3>New invoice</h3>
             <form id="new-inv">
               <label class="field"><span>What it's for</span><input id="inv-label" maxlength="80" placeholder="Logo design for Acme" required /></label>
-              <label class="field"><span>Amount (TUSD)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /></label>
+              <label class="field"><span>Amount (<span class="tok">TUSD</span>)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /></label>
               <button class="btn" type="submit">Create invoice</button>
             </form>
           </div>
           <div class="card">
             <h3>Cash out</h3>
-            <p class="muted" style="font-size:14px">Move money from your vault to your wallet. On mainnet this would go to a Naira cash-out partner.</p>
+            <p id="co-text" class="muted" style="font-size:14px">Move money from your vault to your wallet.</p>
             <div class="inline"><input id="out-amount" inputmode="decimal" placeholder="Amount" /><button id="cashout" class="btn secondary">Send</button></div>
-            <p class="muted" style="font-size:13px;margin:12px 0 0">Wallet balance: <span id="w-balance" class="mono">–</span> TUSD</p>
+            <div id="bank-row" class="btn-row hide" style="margin-top:10px"><button id="cashout-bank" class="btn">Cash out to bank</button></div>
+            <ol id="co-steps" class="steps hide" style="margin-top:16px;font-size:14px"></ol>
+            <p class="muted" style="font-size:13px;margin:12px 0 0">Wallet balance: <span id="w-balance" class="mono">–</span> <span class="tok">TUSD</span></p>
           </div>
           <div id="tg-card" class="card hide">
             <h3>Telegram alerts</h3>

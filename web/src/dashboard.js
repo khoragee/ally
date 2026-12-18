@@ -1,5 +1,6 @@
 import "./style.css";
-import { cfg, contractUrl, fromUnits, short, toUnits, tokenBalance, txUrl } from "./net.js";
+import { cfg, contractUrl, ensureTrustline, fromUnits, short, toUnits, tokenBalance, tokenOptions, txUrl, vaultToken } from "./net.js";
+import { anchorInfo, authenticate, openForm, sendToAnchor, startWithdraw, waitFor } from "./anchor.js";
 import { connect, forget, lastKind } from "./wallet.js";
 import {
   cancelInvoice, createInvoice, createVault, forgetVault, listInvoices, payout, refund,
@@ -10,6 +11,8 @@ import { TELEGRAM_BOT } from "./settings.js";
 
 let wallet = null;
 let vault = null;
+let token = null; // the vault's currency
+let chosenToken = cfg.token.contractId;
 let invoices = [];
 let syncing = false;
 
@@ -35,12 +38,41 @@ async function start(kind) {
   $("#who").classList.remove("hide");
   $("#signout").classList.remove("hide");
   vault = savedVault(wallet.address);
-  if (!vault) return show("v-novault");
+  if (!vault) {
+    renderCurrencyPicker();
+    return show("v-novault");
+  }
   await openDashboard();
+}
+
+function renderCurrencyPicker() {
+  const box = $("#currency");
+  const blurb = {
+    TUSD: "Instant test money from a built-in faucet. Best for trying Ally.",
+    USDC: "Circle's testnet USDC. Can be cashed out to a bank through Stellar's test anchor.",
+  };
+  box.innerHTML = tokenOptions().map((t) => `
+    <label class="card" style="cursor:pointer;padding:18px">
+      <input type="radio" name="tok" value="${t.contractId}" ${t.contractId === chosenToken ? "checked" : ""} style="width:auto;margin-right:8px" />
+      <strong>${esc(t.code)}</strong> <span class="muted" style="font-size:13px">${esc(t.name)}</span>
+      <p class="muted" style="font-size:13px;margin:8px 0 0">${esc(blurb[t.code] || "")}</p>
+    </label>`).join("");
+  box.onchange = (e) => { if (e.target.name === "tok") chosenToken = e.target.value; };
+}
+
+function setTokenLabels() {
+  document.querySelectorAll(".tok").forEach((el) => (el.textContent = token.code));
+  const bank = Boolean(token.anchor);
+  $("#bank-row").classList.toggle("hide", !bank);
+  $("#co-text").textContent = bank
+    ? "Cash out to a bank through a Stellar anchor (on testnet: Stellar's test anchor; on mainnet: a licensed Naira partner). Or just move it to your wallet."
+    : "Move money from your vault to your wallet. Choose a USDC vault to try cashing out to a bank.";
 }
 
 async function openDashboard() {
   show("v-dash");
+  token = await vaultToken(vault.id);
+  setTokenLabels();
   const a = $("#vault-link");
   a.textContent = short(vault.id, 6);
   a.href = contractUrl(vault.id);
@@ -54,7 +86,7 @@ async function openDashboard() {
 
 // ---------- data ----------
 async function refresh() {
-  const [list, t, bal] = await Promise.all([listInvoices(vault.id), totals(vault.id), tokenBalance(wallet.address)]);
+  const [list, t, bal] = await Promise.all([listInvoices(vault.id), totals(vault.id), tokenBalance(wallet.address, token.contractId)]);
   invoices = list;
   $("#s-credited").textContent = fromUnits(t.credited);
   $("#s-balance").textContent = fromUnits(t.balance);
@@ -97,7 +129,7 @@ async function sync(quiet = false) {
   const btn = $("#sync");
   try {
     const run = async () => {
-      const r = await syncPayments(wallet, vault, (t) => {
+      const r = await syncPayments(wallet, vault, token.contractId, (t) => {
         log(`<span>Matched <span class="mono">${fromUnits(t.amount)}</span> to invoice #${t.invoiceId}</span><a class="mono muted" href="${txUrl(t.txHash)}" target="_blank" rel="noopener">tx ↗</a>`);
       });
       if (r.credited.length) {
@@ -120,7 +152,7 @@ $("#signout").onclick = () => {
   location.reload();
 };
 $("#create-vault").onclick = (e) => busy(e.currentTarget, async () => {
-  vault = await createVault(wallet);
+  vault = await createVault(wallet, chosenToken);
   log(`<span>Vault created</span><a class="mono muted" href="${txUrl(vault.tx)}" target="_blank" rel="noopener">tx ↗</a>`);
   toast("Vault created");
   await openDashboard();
@@ -145,6 +177,7 @@ $("#new-inv").onsubmit = (e) => {
 };
 $("#cashout").onclick = (e) => busy(e.currentTarget, async () => {
   const units = toUnits($("#out-amount").value);
+  await ensureTrustline(wallet, token); // the wallet must be able to hold the currency
   const r = await payout(wallet, vault.id, wallet.address, units);
   log(`<span>Cashed out <span class="mono">${fromUnits(units)}</span></span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
   $("#out-amount").value = "";
@@ -152,6 +185,52 @@ $("#cashout").onclick = (e) => busy(e.currentTarget, async () => {
   await refresh();
 });
 $("#sync").onclick = () => sync(false);
+
+// ---------- cash out to a bank (SEP-10 + SEP-24) ----------
+function step(text, state = "") {
+  const ol = $("#co-steps");
+  ol.classList.remove("hide");
+  const li = document.createElement("li");
+  li.innerHTML = `${state === "done" ? "✓ " : ""}${text}`;
+  if (state === "wait") li.className = "muted";
+  ol.append(li);
+  return li;
+}
+$("#cashout-bank").onclick = (e) => busy(e.currentTarget, async () => {
+  const units = toUnits($("#out-amount").value);
+  if (units <= 0n) throw new Error("Enter an amount to cash out.");
+  const amount = fromUnits(units).replace(/,/g, "");
+  $("#co-steps").innerHTML = "";
+
+  await ensureTrustline(wallet, token);
+  const p = await payout(wallet, vault.id, wallet.address, units);
+  step(`Moved ${amount} ${token.code} from your vault to your wallet <a class="mono muted" href="${txUrl(p.hash)}" target="_blank" rel="noopener">tx ↗</a>`, "done");
+
+  const info = await anchorInfo(token.anchor);
+  const jwt = await authenticate(wallet, info);
+  step(`Signed in to the cash-out partner (${esc(info.domain)})`, "done");
+
+  const w = await startWithdraw(info, jwt, { token, account: wallet.address, amount });
+  const popup = openForm(w.url);
+  const formStep = step(`Fill in the partner's form (bank details, test KYC): <a href="${w.url}" target="_blank" rel="noopener">${popup ? "reopen it" : "open it here"}</a>. Waiting…`, "wait");
+
+  const t = await waitFor(info, jwt, w.id, ["pending_user_transfer_start"]);
+  formStep.className = "";
+  formStep.innerHTML = "✓ Partner form completed";
+  const hash = await sendToAnchor(wallet, token, t);
+  step(`Sent ${t.amount_in} ${token.code} to the partner <a class="mono muted" href="${txUrl(hash)}" target="_blank" rel="noopener">tx ↗</a>`, "done");
+
+  const payStep = step("Partner is paying out to your bank…", "wait");
+  const done = await waitFor(info, jwt, w.id, ["completed", "pending_external"], {
+    onStatus: (s) => (payStep.textContent = `Partner status: ${s.status.replace(/_/g, " ")}…`),
+  });
+  payStep.className = "";
+  payStep.innerHTML = `✓ ${done.status === "completed" ? "Paid out" : "Payout sent"}: ${esc(done.amount_out || amount)}${done.more_info_url ? ` <a href="${done.more_info_url}" target="_blank" rel="noopener">details ↗</a>` : ""}`;
+  log(`<span>Cashed out <span class="mono">${amount}</span> ${token.code} to bank</span><a class="mono muted" href="${txUrl(hash)}" target="_blank" rel="noopener">tx ↗</a>`);
+  toast("Cash-out complete");
+  $("#out-amount").value = "";
+  await refresh();
+});
 $("#rows").onclick = (e) => {
   const b = e.target.closest("button[data-act]");
   if (!b) return;

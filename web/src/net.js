@@ -68,8 +68,8 @@ export function friendlyError(e) {
   const m = msg.match(/Error\(Contract, #(\d+)\)/);
   if (m && ERRORS[m[1]]) return ERRORS[m[1]];
   if (/User declined|rejected/i.test(msg)) return "You cancelled the signature.";
-  if (/trustline|TrustLine/i.test(msg)) return "This wallet can't hold TUSD yet. Get test dollars first.";
-  if (/resulting balance is not within the allowed range|balance/i.test(msg)) return "Not enough TUSD in this wallet.";
+  if (/trustline|TrustLine/i.test(msg)) return "This wallet can't hold this currency yet. Get some first.";
+  if (/resulting balance is not within the allowed range|balance/i.test(msg)) return "Not enough funds in this wallet.";
   return msg.length > 160 ? msg.slice(0, 160) + "…" : msg;
 }
 
@@ -99,12 +99,49 @@ export function normInvoice(id, raw) {
   };
 }
 
-export async function tokenBalance(address) {
+// ---------- currencies ----------
+// The currency a vault collects, from the vault itself (so links work anywhere).
+export async function vaultToken(vaultId) {
+  const id = await view(vaultId, "token");
+  const info = cfg.tokens?.[id];
+  if (info) return { contractId: id, ...info };
+  let code = "TOKEN";
+  try { code = String(await view(id, "symbol")); } catch { /* not a token we know */ }
+  return { contractId: id, code, name: code, issuer: null, faucet: null, anchor: null };
+}
+
+export const tokenOptions = () =>
+  Object.entries(cfg.tokens || {}).map(([contractId, t]) => ({ contractId, ...t }));
+
+export async function tokenBalance(address, tokenId = cfg.token.contractId) {
   try {
-    return BigInt(await view(cfg.token.contractId, "balance", [sv.addr(address)]));
+    return BigInt(await view(tokenId, "balance", [sv.addr(address)]));
   } catch {
     return 0n; // no trustline yet
   }
+}
+
+async function hasTrustline(address, token) {
+  try {
+    const r = await server.getSACBalance(address, new Asset(token.code, token.issuer), cfg.passphrase);
+    return Boolean(r.balanceEntry);
+  } catch {
+    return false;
+  }
+}
+
+// Classic accounts must opt in to a token before holding it.
+export async function ensureTrustline(wallet, token) {
+  if (!token.issuer) return null;
+  await ensureFunded(wallet.address);
+  if (await hasTrustline(wallet.address, token)) return null;
+  const acct = await server.getAccount(wallet.address);
+  const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: cfg.passphrase })
+    .addOperation(Operation.changeTrust({ asset: new Asset(token.code, token.issuer) }))
+    .setTimeout(120)
+    .build();
+  const signed = await wallet.sign(tx.toXDR());
+  return sendAndWait(TransactionBuilder.fromXDR(signed, cfg.passphrase));
 }
 
 // ---------- writes ----------

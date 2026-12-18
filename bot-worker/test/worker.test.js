@@ -1,12 +1,15 @@
 // Offline tests: core logic, plus the whole worker against fake RPC, Telegram and KV.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Keypair, StrKey, nativeToScVal, xdr } from "@stellar/stellar-base";
+import { Address, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, xdr } from "@stellar/stellar-base";
 import { creditFilters, decodeCredit, decodeInvoice, fromUnits, paidText, parseCommand } from "../src/core.js";
 import worker from "../src/index.js";
 
 const VAULT = StrKey.encodeContract(Buffer.alloc(32, 5));
 const READ = Keypair.random().publicKey();
+const TOKEN = StrKey.encodeContract(Buffer.alloc(32, 9));
+const simFunction = (txXdr) =>
+  TransactionBuilder.fromXDR(txXdr, Networks.TESTNET).operations[0].func.invokeContract().functionName().toString();
 
 // ---- helpers that build real XDR, like the chain would ----
 const sym = (s) => xdr.ScVal.scvSymbol(s);
@@ -57,7 +60,11 @@ function installFetch({ events = [], invoice = invoiceRetval({}), simError = nul
     if (body.method === "getLatestLedger") return Response.json({ result: { sequence: 1000 } });
     if (body.method === "getEvents") return Response.json({ result: { events, cursor: "c", latestLedger: 1000 } });
     if (body.method === "simulateTransaction") {
-      return Response.json({ result: simError ? { error: simError } : { results: [{ xdr: invoice }] } });
+      if (simError) return Response.json({ result: { error: simError } });
+      const fn = simFunction(body.params.transaction);
+      if (fn === "token") return Response.json({ result: { results: [{ xdr: new Address(TOKEN).toScVal().toXDR("base64") }] } });
+      if (fn === "symbol") return Response.json({ result: { results: [{ xdr: xdr.ScVal.scvString("USDC").toXDR("base64") }] } });
+      return Response.json({ result: { results: [{ xdr: invoice }] } });
     }
     throw new Error(`unexpected ${body.method}`);
   };
@@ -113,7 +120,7 @@ test("/start <vault> subscribes; cron sends one alert; a second run sends nothin
   await run(e);
   assert.equal(f.sent.length, 1);
   assert.equal(f.sent[0].chat_id, 42);
-  assert.match(f.sent[0].text, /You got paid 50 TUSD/);
+  assert.match(f.sent[0].text, /You got paid 50 USDC/); // currency read from the vault
   assert.match(f.sent[0].text, /Paid in full/);
 
   // Same event still inside the lookback window: no duplicate.

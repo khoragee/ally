@@ -48,18 +48,19 @@ export function decodeCredit(ev) {
   };
 }
 
-// Unsigned transaction for simulating `get_invoice` (read-only, nothing is submitted).
-export function invoiceReadTx({ readAccount, passphrase, vault, invoiceId }) {
+// Unsigned transaction for simulating a read-only call (nothing is submitted).
+export function readTx({ readAccount, passphrase, contract, fn, args = [] }) {
   return new TransactionBuilder(new Account(readAccount, "0"), { fee: BASE_FEE, networkPassphrase: passphrase })
-    .addOperation(Operation.invokeContractFunction({
-      contract: vault,
-      function: "get_invoice",
-      args: [nativeToScVal(BigInt(invoiceId), { type: "u64" })],
-    }))
+    .addOperation(Operation.invokeContractFunction({ contract, function: fn, args }))
     .setTimeout(30)
     .build()
     .toXDR();
 }
+
+export const invoiceReadTx = ({ readAccount, passphrase, vault, invoiceId }) =>
+  readTx({ readAccount, passphrase, contract: vault, fn: "get_invoice", args: [nativeToScVal(BigInt(invoiceId), { type: "u64" })] });
+
+export const decodeNative = (retvalB64) => scValToNative(xdr.ScVal.fromXDR(retvalB64, "base64"));
 
 export function decodeInvoice(retvalB64) {
   const raw = scValToNative(xdr.ScVal.fromXDR(retvalB64, "base64"));
@@ -72,7 +73,7 @@ export function decodeInvoice(retvalB64) {
   };
 }
 
-export function paidText({ amount, invoice, invoiceId, direct, txHash, explorer, appUrl }) {
+export function paidText({ amount, invoice, invoiceId, direct, txHash, explorer, appUrl, code = "TUSD" }) {
   const net = invoice.paid - invoice.refunded;
   const due = invoice.amount - net;
   const state =
@@ -82,7 +83,7 @@ export function paidText({ amount, invoice, invoiceId, direct, txHash, explorer,
         ? "This invoice was cancelled: refund it from your dashboard."
         : `${fromUnits(net)} of ${fromUnits(invoice.amount)} paid, ${fromUnits(due > 0n ? due : 0n)} still due.`;
   return [
-    `💸 You got paid ${fromUnits(amount)} TUSD`,
+    `💸 You got paid ${fromUnits(amount)} ${code}`,
     `Invoice #${invoiceId}: ${invoice.label}`,
     state,
     direct ? "Paid on the pay page." : "Sent to the invoice's own address.",

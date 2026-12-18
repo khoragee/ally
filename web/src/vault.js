@@ -16,13 +16,13 @@ export function forgetVault(owner) {
 
 // Deploy a new vault from the already-uploaded code. The owner is also the
 // reconciler, so the dashboard can match W-address payments itself.
-export async function createVault(wallet) {
+export async function createVault(wallet, tokenId = cfg.token.contractId) {
   const salt = Buffer.from(crypto.getRandomValues(new Uint8Array(32)));
   const r = await submitOp(wallet, Operation.createCustomContract({
     address: new Address(wallet.address),
     wasmHash: Buffer.from(cfg.wasmHash, "hex"),
     salt,
-    constructorArgs: [sv.addr(wallet.address), sv.addr(wallet.address), sv.addr(cfg.token.contractId)],
+    constructorArgs: [sv.addr(wallet.address), sv.addr(wallet.address), sv.addr(tokenId)],
   }));
   const v = { id: r.value, createdLedger: r.ledger, tx: r.hash, cursor: null };
   saveVault(wallet.address, v);
@@ -73,26 +73,27 @@ export const payout = (wallet, vaultId, to, units) =>
   invoke(wallet, vaultId, "payout", [sv.addr(to), sv.i128(units)]);
 export const payDirect = (wallet, vaultId, id, units) =>
   invoke(wallet, vaultId, "pay", [sv.addr(wallet.address), sv.u64(id), sv.i128(units)]);
-export const sendToAddress = (wallet, to, units) =>
-  invoke(wallet, cfg.token.contractId, "transfer", [sv.addr(wallet.address), sv.addr(to), sv.i128(units)]);
+export const sendToAddress = (wallet, tokenId, to, units) =>
+  invoke(wallet, tokenId, "transfer", [sv.addr(wallet.address), sv.addr(to), sv.i128(units)]);
 
 // ---------- matching W-address payments (same logic as app/src/reconciler.js) ----------
 const sym = (s) => xdr.ScVal.scvSymbol(s).toXDR("base64");
 const asScVal = (v) => (typeof v === "string" ? xdr.ScVal.fromXDR(v, "base64") : v);
 
-function filters(vaultId) {
+function filters(vaultId, tokenId) {
   const v = new Address(vaultId).toScVal().toXDR("base64");
   return [
-    { type: "contract", contractIds: [cfg.token.contractId], topics: [[sym("transfer"), "*", v, "*"], [sym("transfer"), "*", v]] },
+    { type: "contract", contractIds: [tokenId], topics: [[sym("transfer"), "*", v, "*"], [sym("transfer"), "*", v]] },
     { type: "contract", contractIds: [vaultId], topics: [[sym("payment_credited"), "*"]] },
   ];
 }
 
 // Transfers into the vault since `startLedger`, each with its invoice id (or null).
-export async function incomingTransfers(vaultId, { startLedger, cursor } = {}) {
+export async function incomingTransfers(vaultId, tokenId, { startLedger, cursor } = {}) {
   const out = [];
   const direct = new Set();
-  let req = cursor ? { cursor, filters: filters(vaultId), limit: 100 } : { startLedger, filters: filters(vaultId), limit: 100 };
+  const f = filters(vaultId, tokenId);
+  let req = cursor ? { cursor, filters: f, limit: 100 } : { startLedger, filters: f, limit: 100 };
   let last = cursor || null;
   for (;;) {
     const page = await server.getEvents(req);
@@ -124,18 +125,18 @@ export async function incomingTransfers(vaultId, { startLedger, cursor } = {}) {
     }
     last = page.cursor;
     if (page.events.length < 100) break;
-    req = { cursor: page.cursor, filters: filters(vaultId), limit: 100 };
+    req = { cursor: page.cursor, filters: f, limit: 100 };
   }
   for (const t of out) t.direct = t.invoiceId === null && direct.has(t.txHash);
   return { transfers: out, cursor: last };
 }
 
 // Credit every unrecorded W-address transfer. Owner wallet must be the reconciler.
-export async function syncPayments(wallet, vault, onCredit = () => {}) {
+export async function syncPayments(wallet, vault, tokenId, onCredit = () => {}) {
   const latest = (await server.getLatestLedger()).sequence;
   // Testnet RPC keeps about 7 days of events (~120k ledgers).
   const startLedger = Math.max(vault.createdLedger, latest - 110_000, 1);
-  const { transfers } = await incomingTransfers(vault.id, { startLedger });
+  const { transfers } = await incomingTransfers(vault.id, tokenId, { startLedger });
   const credited = [];
   const stray = [];
   for (const t of transfers) {

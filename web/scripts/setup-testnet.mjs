@@ -56,6 +56,15 @@ async function main() {
       contractId: tokenId,
     },
     demoVault: dep.vault.id,
+    // Currencies a vault can collect. TUSD: in-app faucet. USDC: Circle's testnet
+    // USDC, which Stellar's test anchor can cash out (SEP-24).
+    tokens: {
+      [tokenId]: { code: "TUSD", name: "Test dollars", issuer: issuer.publicKey(), faucet: "issuer", anchor: null },
+      CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA: {
+        code: "USDC", name: "USDC (testnet)", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+        faucet: "https://faucet.circle.com", anchor: "testanchor.stellar.org",
+      },
+    },
   };
   fs.writeFileSync(path.join(here, "..", "src", "testnet.json"), JSON.stringify(out, null, 2) + "\n");
   console.log("wrote web/src/testnet.json");

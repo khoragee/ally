@@ -6,7 +6,7 @@
 // - Storage: Workers KV. "subs" = { vault: [chatId, ...] }; "sent:<eventId>"
 //   marks alerts already sent (kept 2 days) so nothing is ever sent twice.
 import {
-  creditFilters, decodeCredit, decodeInvoice, invoiceReadTx, paidText, parseCommand, shortVault,
+  creditFilters, decodeCredit, decodeInvoice, decodeNative, invoiceReadTx, paidText, parseCommand, readTx, shortVault,
 } from "./core.js";
 
 // How far back each run looks. Cron runs every minute (~12 ledgers); 40 ledgers
@@ -136,6 +136,27 @@ async function simulateInvoice(env, vault, invoiceId) {
   return decodeInvoice(r.results[0].xdr);
 }
 
+// The vault's currency code ("USDC", "TUSD"…), cached for a day.
+async function currencyOf(env, vault) {
+  const key = `code:${vault}`;
+  const cached = await env.ALLY.get(key);
+  if (cached) return cached;
+  const read = async (contract, fn) => {
+    const transaction = readTx({ readAccount: env.READ_ACCOUNT, passphrase: env.NETWORK_PASSPHRASE, contract, fn });
+    const r = await rpc(env, "simulateTransaction", { transaction });
+    if (r.error || !r.results?.[0]?.xdr) throw new Error(r.error || "no result");
+    return decodeNative(r.results[0].xdr);
+  };
+  try {
+    const token = await read(vault, "token");
+    const code = String(await read(token, "symbol"));
+    await env.ALLY.put(key, code, { expirationTtl: 86400 });
+    return code;
+  } catch {
+    return "USD";
+  }
+}
+
 async function isVault(env, vault) {
   try {
     await simulateInvoice(env, vault, 1); // invoice #1 may not exist yet...
@@ -162,7 +183,8 @@ async function checkPayments(env) {
         const key = `sent:${c.id}`;
         if (await env.ALLY.get(key)) continue;
         const invoice = await simulateInvoice(env, c.vault, c.invoiceId);
-        const text = paidText({ ...c, invoice, explorer: env.EXPLORER, appUrl: env.APP_URL });
+        const code = await currencyOf(env, c.vault);
+        const text = paidText({ ...c, invoice, code, explorer: env.EXPLORER, appUrl: env.APP_URL });
         for (const chat of subs[c.vault] || []) {
           await send(env, chat, text).catch((e) => console.error(`send ${chat}`, e.message));
         }

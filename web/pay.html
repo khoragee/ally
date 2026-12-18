@@ -29,7 +29,7 @@
       </div>
 
       <div class="card" style="margin-bottom:16px">
-        <div class="amount"><span id="i-due"></span><small>TUSD due</small></div>
+        <div class="amount"><span id="i-due"></span><small><span class="tok">TUSD</span> due</small></div>
         <div class="bar"><div id="i-bar" style="width:0%"></div></div>
         <div class="muted mono" style="font-size:13px"><span id="i-paid"></span> paid of <span id="i-amount"></span></div>
         <div id="i-pending" class="notice hide"></div>
@@ -45,12 +45,13 @@
             <button id="w-varial" class="btn secondary">Connect Varial</button>
           </div>
           <div id="w-on" class="hide">
-            <p class="muted" style="font-size:14px;margin-bottom:12px"><span id="w-who" class="pill"></span> Balance <span id="w-bal" class="mono">–</span> TUSD</p>
-            <label class="field"><span>Amount to pay (TUSD)</span><input id="p-amount" inputmode="decimal" /></label>
+            <p class="muted" style="font-size:14px;margin-bottom:12px"><span id="w-who" class="pill"></span> Balance <span id="w-bal" class="mono">–</span> <span class="tok">TUSD</span></p>
+            <label class="field"><span>Amount to pay (<span class="tok">TUSD</span>)</span><input id="p-amount" inputmode="decimal" /></label>
             <div class="btn-row">
               <button id="p-pay" class="btn">Pay now</button>
               <button id="p-faucet" class="btn secondary">Get 500 test dollars</button>
             </div>
+            <div id="usdc-help" class="notice hide"></div>
           </div>
         </div>
 
@@ -60,7 +61,7 @@
           <canvas id="qr" class="qr"></canvas>
           <div id="w-addr" class="addr"></div>
           <div class="btn-row" style="margin-top:12px"><button id="copy-addr" class="btn ghost small">Copy address</button></div>
-          <p class="muted" style="font-size:13px;margin-top:12px">Send TUSD on Stellar testnet. This address belongs to this invoice only, so no memo is needed. Works with Varial 5.52+.</p>
+          <p class="muted" style="font-size:13px;margin-top:12px">Send <span class="tok">TUSD</span> on Stellar testnet. This address belongs to this invoice only, so no memo is needed. Works with Varial 5.52+.</p>
         </div>
       </div>
 
