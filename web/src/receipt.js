@@ -11,18 +11,27 @@ const id = q.get("i");
 $("#print").onclick = () => window.print();
 
 // payment_credited events for this invoice (RPC keeps about 7 days of events).
-async function payments() {
+async function payments(createdAt) {
+  // Start just before the invoice was created (~5 s per ledger): the RPC scans a
+  // limited range per request, so a tight start finds the events in one page.
   const latest = (await server.getLatestLedger()).sequence;
+  const ago = Math.max(0, Math.floor(Date.now() / 1000) - Number(createdAt));
+  const startLedger = Math.max(latest - Math.ceil(ago / 5) - 500, latest - 110_000, 1);
   const topic = [xdr.ScVal.scvSymbol("payment_credited").toXDR("base64"), sv.u64(id).toXDR("base64")];
-  const r = await server.getEvents({
-    startLedger: Math.max(latest - 110_000, 1),
-    filters: [{ type: "contract", contractIds: [vaultId], topics: [topic] }],
-    limit: 100,
-  });
-  return r.events.map((ev) => {
-    const v = scValToNative(typeof ev.value === "string" ? xdr.ScVal.fromXDR(ev.value, "base64") : ev.value);
-    return { amount: BigInt(v.amount), direct: v.direct === true, tx: ev.txHash, at: ev.ledgerClosedAt };
-  });
+  const filters = [{ type: "contract", contractIds: [vaultId], topics: [topic] }];
+  const out = [];
+  let req = { startLedger, filters, limit: 100 };
+  for (let i = 0; i < 30; i++) {
+    const r = await server.getEvents(req);
+    for (const ev of r.events) {
+      const v = scValToNative(typeof ev.value === "string" ? xdr.ScVal.fromXDR(ev.value, "base64") : ev.value);
+      out.push({ amount: BigInt(v.amount), direct: v.direct === true, tx: ev.txHash, at: ev.ledgerClosedAt });
+    }
+    if (!r.cursor || r.cursor === req.cursor) break;
+    if (out.length && r.events.length < 100) break; // found them all
+    req = { cursor: r.cursor, filters, limit: 100 };
+  }
+  return out;
 }
 
 (async () => {
@@ -55,7 +64,7 @@ async function payments() {
   $("#rc").classList.remove("hide");
   ngnRate().then((r) => { if (r) $("#r-ngn").textContent = `${ngn(fromUnits(net), r)} at today's rate`; });
   try {
-    const list = await payments();
+    const list = await payments(inv.createdAt);
     $("#r-pays").innerHTML = list.length
       ? list.map((p) => `<li><span><span class="mono">${fromUnits(p.amount)}</span> ${token.code} · ${new Date(p.at).toUTCString().slice(5, 22)}</span><a class="mono muted" href="${txUrl(p.tx)}" target="_blank" rel="noopener">tx ↗</a></li>`).join("")
       : `<li class="muted">No payment details in the last 7 days of network history. The totals above come from the contract.</li>`;
