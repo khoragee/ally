@@ -12,7 +12,7 @@ crons = ["* * * * *"]
 # then paste the id it prints below.
 [[kv_namespaces]]
 binding = "ALLY"
-id = "PASTE_KV_ID_HERE"
+id = "a6ea2f67bd474519a8532726749c56aa"
 
 [vars]
 RPC_URL = "https://soroban-testnet.stellar.org"
