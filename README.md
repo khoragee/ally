@@ -1,0 +1,105 @@
+# Ally
+
+**One Stellar address per invoice. Payments match themselves.**
+
+Ally gives every invoice its own deposit address, but all the money lands in one Soroban contract.
+A client pays the invoice's address from any wallet; Ally reads which invoice it was for,
+credits it on-chain and sends the freelancer a "you got paid" alert.
+
+Built for **Stellar Hacks: Full Orbit** (Dec 2026) on the **Bell upgrade (Protocol 30)**, which added
+muxed contract addresses ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)):
+a contract address plus a 64-bit id, written `W...`.
+
+## Who it is for
+
+Freelancers and small agencies in Nigeria (and anywhere else) billing foreign clients in USDC.
+Today they share one wallet address with every client and work out who paid what from memos,
+screenshots and chat messages. Memos get forgotten; partial payments get lost.
+
+With Ally, each invoice has its own address, so the payment itself says which invoice it was for.
+
+## How it works
+
+```
+client wallet ──pays──▶ W-address of invoice #12 ──▶ Ally vault contract (holds all funds)
+                                                        │
+             token transfer event (to_muxed_id = 12) ◀──┘
+                         │
+                   reconciler ──record_payment(12, amount, tx, event)──▶ vault
+                         │
+                Telegram: "You got paid 150 USDC for Logo design"
+```
+
+Two ways to pay an invoice:
+
+| Path | How | Trust |
+| --- | --- | --- |
+| **W-address** | Plain token transfer to the invoice's `W...` address from any wallet that supports it (Varial ≥ 5.52 for SAC tokens). | Reconciler credits it. It **cannot** credit money that never arrived: credits are capped at `balance + sent out`. Each transfer can be credited once (`tx hash + event index`). |
+| **Direct** | Call `pay(from, invoice_id, amount)` on the vault. | Fully on-chain: funds move and the invoice is credited in one transaction. |
+
+Also handled: partial payments, overpayments (refundable), cancelled invoices (late payments are recorded and fully refundable),
+stray transfers with no invoice id (shown as *unallocated*), and payouts to a muxed address (e.g. an anchor's deposit address for a cash-out).
+
+## What's real and what isn't
+
+| Part | Status |
+| --- | --- |
+| Vault contract | Done. 11 unit tests (`cargo test`). |
+| W-address encoding, event decoding, alert text | Done. 9 offline tests (`npm test`). |
+| Reconciler (`getEvents` poller + `record_payment`) | Done; runs in the demo. |
+| Telegram alerts | Done; sends when `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, prints otherwise. |
+| Demo token | **TUSD is a test token issued by the demo, not real USDC.** Point `TOKEN_CONTRACT_ID` at USDC's contract to use real USDC. |
+| Reconciler trust | The reconciler is a trusted off-chain key. CAP-84 deliberately keeps the muxed id out of contract storage, so on-chain matching for W-address transfers isn't possible. The cap above limits the damage a bad reconciler could do. |
+| Dashboard / pay page | Not built yet. |
+| Naira cash-out (SEP-24) | Not built yet. `payout` already supports anchor muxed addresses. |
+| Yield on idle funds (Blend) | Not built yet. |
+
+## How to run
+
+**Easiest:** open the repo in GitHub Codespaces (Code → Codespaces → Create). `.devcontainer/` installs Rust, the Stellar CLI and Node for you; then run the commands below from `cargo test` on.
+
+**Prerequisites (local):** Rust with the `wasm32v1-none` target, [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 23+, Node.js 20+.
+
+```bash
+rustup target add wasm32v1-none
+cargo test                      # 11 contract tests
+stellar contract build          # builds target/wasm32v1-none/release/ally_vault.wasm
+cd app && npm install && npm test   # 9 offline tests
+npm run demo                    # full flow on testnet, ~2 minutes, no keys needed
+```
+
+`npm run demo` creates throwaway testnet accounts with friendbot, deploys a test token and the vault,
+creates 3 invoices, pays them in different ways (exact, partial then complete, direct with overpayment,
+one stray transfer), reconciles, refunds the overpayment and pays out. It prints every transaction's
+stellar.expert link and saves them to `deployments/testnet.json`.
+
+### Running the reconciler against your own vault
+
+```bash
+cp .env.example .env   # fill in VAULT_CONTRACT_ID, TOKEN_CONTRACT_ID, RECONCILER_SECRET
+cd app && node --env-file=../.env src/reconciler.js --watch
+```
+
+## Deployments
+
+Filled in by `npm run demo` (`deployments/testnet.json`).
+
+| Network | Vault contract | Transactions |
+| --- | --- | --- |
+| testnet | _run the demo_ | _see deployments/testnet.json_ |
+
+## Contract interface
+
+| Function | Who | What |
+| --- | --- | --- |
+| `create_invoice(amount, label) -> id` | owner | New invoice; its address is `W(vault, id)` |
+| `cancel_invoice(id)` | owner | Blocks `pay`; everything paid becomes refundable |
+| `pay(from, id, amount)` | anyone | Direct payment, credited immediately |
+| `record_payment(id, amount, tx_hash, event_index)` | reconciler | Credit a W-address transfer |
+| `refund(id, to, amount)` | owner | Up to the overpaid part (or all, if cancelled) |
+| `payout(to, amount)` | owner | Send funds to any address, including M/W muxed ones |
+| `get_invoice`, `totals`, `refundable`, `is_recorded`, `next_id` | anyone | Views |
+
+## License
+
+MIT. See [LICENSE](LICENSE).

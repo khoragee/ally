@@ -1,0 +1,18 @@
+{
+  "name": "ally-app",
+  "version": "1.0.0",
+  "description": "Ally: one Stellar address per invoice, reconciled automatically",
+  "scripts": {
+    "demo": "node scripts/demo.js",
+    "reconcile": "node src/reconciler.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}
