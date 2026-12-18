@@ -32,7 +32,7 @@ async function load() {
   $("#i-due").textContent = fromUnits(remaining());
   $("#i-paid").textContent = fromUnits(net);
   $("#i-amount").textContent = fromUnits(inv.amount);
-  ngnRate().then((r) => { $("#i-ngn").textContent = r ? `· due ${ngn(fromUnits(remaining()), r)}` : ""; });
+  ngnRate().then((r) => { $("#i-ngn").textContent = r && remaining() > 0n ? `· due ${ngn(fromUnits(remaining()), r)}` : ""; });
   const pct = inv.amount > 0n ? Number((net * 100n) / inv.amount) : 0;
   $("#i-bar").style.width = `${Math.min(pct, 100)}%`;
   const done = inv.status === "Paid" || inv.status === "Cancelled";
