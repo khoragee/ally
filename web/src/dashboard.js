@@ -1,10 +1,12 @@
+import { ngn, ngnRate } from "./fx.js";
 import "./style.css";
-import { cfg, contractUrl, ensureTrustline, fromUnits, short, toUnits, tokenBalance, tokenOptions, txUrl, vaultToken } from "./net.js";
+import { cfg, contractUrl, isAccount, ensureTrustline, fromUnits, short, toUnits, tokenBalance, tokenOptions, txUrl, vaultToken } from "./net.js";
 import { anchorInfo, authenticate, limits, openForm, sendToAnchor, startWithdraw, waitFor } from "./anchor.js";
 import { connect, forget, lastKind } from "./wallet.js";
 import {
   cancelInvoice, createInvoice, createVault, forgetVault, listInvoices, payout, refund,
   savedVault, syncPayments, totals, useExistingVault,
+  getIssuer, setIssuer,
 } from "./vault.js";
 import { $, busy, copy, esc, statusOf, toast } from "./ui.js";
 import { TELEGRAM_BOT } from "./settings.js";
@@ -79,9 +81,46 @@ async function openDashboard() {
   if (TELEGRAM_BOT) {
     $("#tg-card").classList.remove("hide");
     $("#tg-link").href = `https://t.me/${TELEGRAM_BOT}?start=${vault.id}`;
+    issuerUi().catch((e) => console.warn("issuer", e));
   }
   await refresh();
   sync(true);
+}
+
+// ---------- invoices from Telegram (/invoice 10 Logo design) ----------
+async function issuerUi() {
+  const box = $("#tg-issuer");
+  const want = new URLSearchParams(location.search).get("approve");
+  const current = await getIssuer(vault.id);
+  box.classList.remove("hide");
+  if (current === undefined) {
+    box.innerHTML = `Creating invoices from Telegram needs a vault made after Dec 18. Create a new vault to use <span class="mono">/invoice</span>.`;
+    return;
+  }
+  if (want && isAccount(want) && want !== current) {
+    box.innerHTML = `<strong>Allow the Ally bot to create invoices?</strong><br />Your Telegram chat asked to create invoices for this vault. The bot key <span class="mono">${short(want, 4)}</span> can only create invoices. It can never move money. You can turn it off any time.
+      <div class="btn-row" style="margin-top:12px"><button id="iss-yes" class="btn small">Allow</button><button id="iss-no" class="btn ghost small">Not now</button></div>`;
+    $("#iss-yes").onclick = (e) => busy(e.currentTarget, async () => {
+      const r = await setIssuer(wallet, vault.id, want);
+      log(`<span>Allowed Telegram to create invoices</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
+      history.replaceState(null, "", location.pathname);
+      toast("Done. Send your /invoice command again in Telegram.");
+      return issuerUi();
+    });
+    $("#iss-no").onclick = () => { history.replaceState(null, "", location.pathname); issuerUi(); };
+    return;
+  }
+  if (current) {
+    box.innerHTML = `✓ Telegram can create invoices: send <span class="mono">/invoice 10 Logo design</span> to the bot.
+      <div class="btn-row" style="margin-top:10px"><button id="iss-off" class="btn ghost small">Turn off</button></div>`;
+    $("#iss-off").onclick = (e) => busy(e.currentTarget, async () => {
+      const r = await setIssuer(wallet, vault.id, null);
+      log(`<span>Turned off Telegram invoices</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
+      return issuerUi();
+    });
+    return;
+  }
+  box.innerHTML = `Tip: after turning on alerts, send <span class="mono">/invoice 10 Logo design</span> to the bot to create invoices from Telegram.`;
 }
 
 // ---------- data ----------
@@ -108,6 +147,7 @@ function render() {
     const actions = [
       `<button class="btn ghost small" data-act="copy" data-id="${inv.id}">Copy link</button>`,
       `<a class="btn ghost small" href="${payLink(inv.id)}" target="_blank" rel="noopener">Open</a>`,
+      inv.paid > 0n ? `<a class="btn ghost small" href="/receipt.html?v=${vault.id}&i=${inv.id}" target="_blank" rel="noopener">Receipt</a>` : "",
       over > 0n ? `<button class="btn ghost small" data-act="refund" data-id="${inv.id}">Refund ${fromUnits(over)}</button>` : "",
       inv.status === "Open" ? `<button class="btn ghost small" data-act="cancel" data-id="${inv.id}">Cancel</button>` : "",
     ].join(" ");
@@ -161,6 +201,12 @@ $("#use-existing").onclick = (e) => busy(e.currentTarget, async () => {
   vault = await useExistingVault(wallet, $("#existing-id").value.trim());
   await openDashboard();
 });
+// Naira hint while typing an amount.
+$("#inv-amount").oninput = async (e) => {
+  const v = e.currentTarget.value;
+  const r = await ngnRate();
+  $("#inv-ngn").textContent = v && r ? `${ngn(v, r)} at today's rate` : "";
+};
 $("#new-inv").onsubmit = (e) => {
   e.preventDefault();
   const btn = e.currentTarget.querySelector("button");
@@ -171,6 +217,7 @@ $("#new-inv").onsubmit = (e) => {
     const r = await createInvoice(wallet, vault.id, units, label);
     log(`<span>Invoice #${r.id} · ${esc(label)}</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
     $("#new-inv").reset();
+    $("#inv-ngn").textContent = "";
     await refresh();
     copy(payLink(r.id), `Invoice #${r.id} created. Pay link copied`);
   });
@@ -250,7 +297,7 @@ $("#rows").onclick = (e) => {
   }
   if (act === "refund") {
     const over = inv.paid - inv.refunded - (inv.status === "Cancelled" ? 0n : inv.amount);
-    const to = prompt(`Refund ${fromUnits(over)} TUSD for invoice #${inv.id} to which address (G…)?`);
+    const to = prompt(`Refund ${fromUnits(over)} ${token.code} for invoice #${inv.id} to which address (G…)?`);
     if (!to) return;
     return busy(b, async () => {
       const r = await refund(wallet, vault.id, inv.id, to.trim(), over);

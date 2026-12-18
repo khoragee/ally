@@ -1,7 +1,10 @@
 // Pure logic for the Ally alerts worker: no network, no storage. Tested offline.
+import { Buffer } from "node:buffer";
 import {
-  Account, BASE_FEE, Operation, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr,
+  Account, Address, BASE_FEE, Keypair, Operation, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr,
 } from "@stellar/stellar-base";
+
+const StellarExtra = { Address, Keypair };
 
 export const CREDIT_TOPIC = xdr.ScVal.scvSymbol("payment_credited").toXDR("base64");
 const STATUS = ["Open", "Paid", "Cancelled"];
@@ -95,3 +98,73 @@ export function paidText({ amount, invoice, invoiceId, direct, txHash, explorer,
 
 export const shortVault = (v) => `${v.slice(0, 6)}…${v.slice(-4)}`;
 
+
+// ---------- creating invoices from Telegram ----------
+
+// "/invoice 10 Logo design" -> { units: 100000000n, label: "Logo design" } or { error }.
+export function parseInvoice(text) {
+  const m = String(text || "").trim().match(/^\/invoice(?:@\w+)?\s+([0-9]+(?:\.[0-9]{1,7})?)\s+(.+)$/is);
+  if (!m) return { error: "Send it like this:\n/invoice 10 Logo design\n(amount, then what it's for)" };
+  const [w, f = ""] = m[1].split(".");
+  const units = BigInt(w) * 10_000_000n + BigInt((f + "0000000").slice(0, 7));
+  const label = m[2].trim().replace(/\s+/g, " ");
+  if (units <= 0n) return { error: "The amount must be more than zero." };
+  if (label.length > 80) return { error: "Keep the description under 80 characters." };
+  return { units, label };
+}
+
+// One signing key per (vault, chat), derived from a worker secret. The vault owner
+// approves it once with set_issuer; it can only create invoices, never move money.
+export async function issuerKeypair(secret, vault, chat) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const seed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`ally-issuer:${vault}:${chat}`));
+  return Keypair.fromRawEd25519Seed(Buffer.from(seed));
+}
+
+export function issueArgs(issuer, units, label) {
+  const { Address } = StellarExtra;
+  return [new Address(issuer).toScVal(), nativeToScVal(units, { type: "i128" }), nativeToScVal(label, { type: "string" })];
+}
+
+// Build the issue_invoice call. Pass `sim` (a simulateTransaction result) to get
+// the final, fee-and-footprint-complete transaction; without it, the one to simulate.
+export function issueTx({ source, seq, passphrase, vault, units, label, sim }) {
+  const args = issueArgs(source, units, label);
+  const account = new Account(source, String(seq));
+  if (!sim) {
+    return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: passphrase })
+      .addOperation(Operation.invokeContractFunction({ contract: vault, function: "issue_invoice", args }))
+      .setTimeout(60)
+      .build();
+  }
+  const auth = (sim.results?.[0]?.auth || []).map((a) => xdr.SorobanAuthorizationEntry.fromXDR(a, "base64"));
+  const fee = Math.ceil((Number(BASE_FEE) + Number(sim.minResourceFee)) * 1.25);
+  return new TransactionBuilder(account, { fee: String(fee), networkPassphrase: passphrase })
+    .setSorobanData(xdr.SorobanTransactionData.fromXDR(sim.transactionData, "base64"))
+    .addOperation(Operation.invokeContractFunction({ contract: vault, function: "issue_invoice", args, auth }))
+    .setTimeout(60)
+    .build();
+}
+
+// Account sequence number from a getLedgerEntries result (null if the account doesn't exist).
+export function accountKey(address) {
+  const { Keypair } = StellarExtra;
+  return xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(address).xdrAccountId() })).toXDR("base64");
+}
+export function seqFromEntries(result) {
+  const e = result?.entries?.[0];
+  if (!e) return null;
+  return xdr.LedgerEntryData.fromXDR(e.xdr, "base64").account().seqNum().toString();
+}
+
+export function invoiceCreatedText({ id, units, label, code, payUrl }) {
+  return [
+    `🧾 Invoice #${id} created`,
+    `${label} · ${fromUnits(units)} ${code}`,
+    "",
+    "Send this pay link to your client:",
+    payUrl,
+    "",
+    "I'll message you here the moment it's paid.",
+  ].join("\n");
+}

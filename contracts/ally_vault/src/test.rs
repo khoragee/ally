@@ -235,3 +235,43 @@ fn direct_pay_emits_payment_credited_topic() {
     });
     assert!(found, "expected a payment_credited event");
 }
+
+#[test]
+fn issuer_can_only_create_invoices_after_owner_allows_it() {
+    let s = setup();
+    let bot = Address::generate(&s.env);
+    // Not allowed yet.
+    assert_eq!(
+        s.client.try_issue_invoice(&bot, &100, &label(&s.env, "Logo")).err().unwrap().unwrap(),
+        e(Error::NotIssuer)
+    );
+    s.client.set_issuer(&Some(bot.clone()));
+    assert_eq!(s.client.issuer(), Some(bot.clone()));
+    let id = s.client.issue_invoice(&bot, &100, &label(&s.env, "Logo"));
+    assert_eq!(id, 1);
+    assert_eq!(s.client.get_invoice(&id).amount, 100);
+    // Another key is refused.
+    let other = Address::generate(&s.env);
+    assert_eq!(
+        s.client.try_issue_invoice(&other, &5, &label(&s.env, "x")).err().unwrap().unwrap(),
+        e(Error::NotIssuer)
+    );
+    // Owner revokes.
+    s.client.set_issuer(&None);
+    assert_eq!(s.client.issuer(), None);
+    assert_eq!(
+        s.client.try_issue_invoice(&bot, &5, &label(&s.env, "x")).err().unwrap().unwrap(),
+        e(Error::NotIssuer)
+    );
+    let _ = (&s.owner, &s.reconciler, &s.vault, &s.usdc, &s.usdc_admin);
+}
+
+#[test]
+fn issue_invoice_requires_the_issuers_signature() {
+    let s = setup();
+    let bot = Address::generate(&s.env);
+    s.client.set_issuer(&Some(bot.clone()));
+    s.client.issue_invoice(&bot, &7, &label(&s.env, "Tea"));
+    let auths = s.env.auths();
+    assert_eq!(auths[0].0, bot);
+}

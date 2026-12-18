@@ -20,6 +20,20 @@ import cfg from "./testnet.json";
 export { cfg };
 export const server = new rpc.Server(cfg.rpcUrl);
 
+// The public testnet RPC sometimes answers "Account not found" for an account that
+// exists (a lagging node). Retry twice before believing it.
+const rawGetAccount = server.getAccount.bind(server);
+server.getAccount = async (address) => {
+  for (let i = 0; ; i++) {
+    try {
+      return await rawGetAccount(address);
+    } catch (e) {
+      if (i >= 2 || !/not found/i.test(String(e?.message))) throw e;
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+  }
+};
+
 // ---------- units: 7 decimals ----------
 export function toUnits(amount) {
   const s = String(amount).trim();
@@ -62,6 +76,7 @@ const ERRORS = {
   6: "That's more than can be refunded.",
   7: "Not enough funds in the vault.",
   8: "Invoice id 0 is reserved.",
+  9: "That key isn't allowed to create invoices on this vault.",
 };
 export function friendlyError(e) {
   const msg = String(e?.message || e);

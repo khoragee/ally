@@ -6,7 +6,8 @@
 // - Storage: Workers KV. "subs" = { vault: [chatId, ...] }; "sent:<eventId>"
 //   marks alerts already sent (kept 2 days) so nothing is ever sent twice.
 import {
-  creditFilters, decodeCredit, decodeInvoice, decodeNative, invoiceReadTx, paidText, parseCommand, readTx, shortVault,
+  accountKey, creditFilters, decodeCredit, decodeInvoice, decodeNative, invoiceCreatedText, invoiceReadTx, issueTx,
+  issuerKeypair, paidText, parseCommand, parseInvoice, readTx, seqFromEntries, shortVault,
 } from "./core.js";
 
 // How far back each run looks. Cron runs every minute (~12 ledgers); 40 ledgers
@@ -39,6 +40,7 @@ export default {
       await tg(env, "setMyCommands", {
         commands: [
           { command: "start", description: "Turn on payment alerts" },
+          { command: "invoice", description: "Create an invoice: /invoice 10 Logo design" },
           { command: "status", description: "Show which vault you're watching" },
           { command: "stop", description: "Turn off alerts" },
         ],
@@ -109,7 +111,74 @@ async function onUpdate(update, env) {
     const mine = Object.keys(subs).filter((v) => subs[v].includes(chat));
     return send(env, chat, mine.length ? `Watching:\n${mine.map((v) => `• ${v}`).join("\n")}` : "Not watching any vault yet.");
   }
-  return send(env, chat, "Commands: /status, /stop. To add a vault, use \"Get Telegram alerts\" on your dashboard.");
+  if (cmd === "invoice") return onInvoice(env, chat, msg.text);
+  return send(env, chat, "Commands: /invoice 10 Logo design, /status, /stop. To add a vault, use \"Get Telegram alerts\" on your dashboard.");
+}
+
+// ---------- /invoice ----------
+async function onInvoice(env, chat, text) {
+  const p = parseInvoice(text);
+  if (p.error) return send(env, chat, p.error);
+  const subs = await getSubs(env);
+  const vault = Object.keys(subs).find((v) => subs[v].includes(chat));
+  if (!vault) {
+    return send(env, chat, `Connect your vault first: open ${env.APP_URL} and tap "Get Telegram alerts".`);
+  }
+  const kp = await issuerKeypair(env.WEBHOOK_SECRET, vault, chat);
+  const me = kp.publicKey();
+  let allowed;
+  try {
+    allowed = await read(env, vault, "issuer");
+  } catch {
+    return send(env, chat, "This vault was created before Telegram invoices existed. Create a new vault on the dashboard to use /invoice.");
+  }
+  if (allowed !== me) {
+    await ensureFunded(env, me);
+    return send(env, chat, [
+      "One-time setup: allow me to create invoices for your vault.",
+      "I can only create invoices. I can never move your money.",
+      "",
+      `Approve here (sign with your vault's wallet): ${env.APP_URL}/?approve=${me}`,
+      "",
+      "Then send your /invoice command again.",
+    ].join("\n"));
+  }
+  await ensureFunded(env, me);
+  const seq = seqFromEntries(await rpc(env, "getLedgerEntries", { keys: [accountKey(me)] }));
+  const base = { source: me, seq, passphrase: env.NETWORK_PASSPHRASE, vault, units: p.units, label: p.label };
+  const sim = await rpc(env, "simulateTransaction", { transaction: issueTx(base).toXDR() });
+  if (sim.error) return send(env, chat, `Couldn't create the invoice: ${String(sim.error).slice(0, 200)}`);
+  const id = BigInt(decodeNative(sim.results[0].xdr));
+  const tx = issueTx({ ...base, sim });
+  tx.sign(kp);
+  const sent = await rpc(env, "sendTransaction", { transaction: tx.toXDR() });
+  if (sent.status === "ERROR") return send(env, chat, "Stellar rejected the transaction. Try again in a moment.");
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const t = await rpc(env, "getTransaction", { hash: sent.hash });
+    if (t.status === "SUCCESS") {
+      const code = await currencyOf(env, vault);
+      const payUrl = `${env.APP_URL}/pay.html?v=${vault}&i=${id}`;
+      return send(env, chat, invoiceCreatedText({ id, units: p.units, label: p.label, code, payUrl }));
+    }
+    if (t.status === "FAILED") return send(env, chat, "The invoice transaction failed on Stellar. Try again.");
+  }
+  return send(env, chat, `Still confirming. Check your dashboard in a minute (tx ${sent.hash.slice(0, 10)}…).`);
+}
+
+// Read-only contract call (simulation).
+async function read(env, contract, fn, args = []) {
+  const transaction = readTx({ readAccount: env.READ_ACCOUNT, passphrase: env.NETWORK_PASSPHRASE, contract, fn, args });
+  const r = await rpc(env, "simulateTransaction", { transaction });
+  if (r.error || !r.results?.[0]?.xdr) throw new Error(r.error || "no result");
+  return decodeNative(r.results[0].xdr);
+}
+
+// Testnet: the bot's per-vault key pays its own small fees, funded by friendbot.
+async function ensureFunded(env, address) {
+  const r = await rpc(env, "getLedgerEntries", { keys: [accountKey(address)] });
+  if (seqFromEntries(r) !== null) return;
+  await fetch(`${env.FRIENDBOT_URL || "https://friendbot.stellar.org"}/?addr=${address}`);
 }
 
 // ---------- storage ----------

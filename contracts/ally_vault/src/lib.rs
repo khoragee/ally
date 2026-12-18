@@ -36,6 +36,7 @@ pub enum Error {
     RefundExceedsRefundable = 6,
     InsufficientBalance = 7,
     ReservedId = 8,
+    NotIssuer = 9,
 }
 
 #[contracttype]
@@ -81,6 +82,7 @@ enum DataKey {
     SentOut,
     Invoice(u64),
     Seen(BytesN<32>, u32),
+    Issuer,
 }
 
 // ---------- events ----------
@@ -147,25 +149,35 @@ impl AllyVault {
     /// vault's `C...` address muxed with this id (`W...`), built off-chain.
     pub fn create_invoice(env: Env, amount: i128, label: String) -> u64 {
         Self::owner(env.clone()).require_auth();
-        if amount <= 0 {
-            panic_with_error!(&env, Error::InvalidAmount);
-        }
-        let s = env.storage().instance();
-        let id: u64 = s.get(&DataKey::NextId).unwrap();
-        s.set(&DataKey::NextId, &(id + 1));
-        let inv = Invoice {
-            amount,
-            paid: 0,
-            refunded: 0,
-            status: Status::Open,
-            label: label.clone(),
-            created_at: env.ledger().timestamp(),
-        };
-        write_invoice(&env, id, &inv);
-        bump_instance(&env);
-        InvoiceCreated { id, amount, label }.publish(&env);
-        id
+        new_invoice(&env, amount, label)
     }
+
+    /// Create an invoice as the vault's issuer: a key the owner allowed to
+    /// create invoices only (e.g. the Ally Telegram bot). It can't move money.
+    pub fn issue_invoice(env: Env, issuer: Address, amount: i128, label: String) -> u64 {
+        issuer.require_auth();
+        let allowed: Option<Address> = env.storage().instance().get(&DataKey::Issuer);
+        if allowed != Some(issuer) {
+            panic_with_error!(&env, Error::NotIssuer);
+        }
+        new_invoice(&env, amount, label)
+    }
+
+    /// Owner sets (or clears, with None) the one key allowed to call `issue_invoice`.
+    pub fn set_issuer(env: Env, issuer: Option<Address>) {
+        Self::owner(env.clone()).require_auth();
+        let s = env.storage().instance();
+        match issuer {
+            Some(a) => s.set(&DataKey::Issuer, &a),
+            None => s.remove(&DataKey::Issuer),
+        }
+        bump_instance(&env);
+    }
+
+    pub fn issuer(env: Env) -> Option<Address> {
+        env.storage().instance().get(&DataKey::Issuer)
+    }
+
 
     pub fn cancel_invoice(env: Env, id: u64) {
         Self::owner(env.clone()).require_auth();
@@ -383,3 +395,24 @@ fn send(env: &Env, to: &MuxedAddress, amount: i128) {
 
 #[cfg(test)]
 mod test;
+
+fn new_invoice(env: &Env, amount: i128, label: String) -> u64 {
+    if amount <= 0 {
+        panic_with_error!(env, Error::InvalidAmount);
+    }
+    let s = env.storage().instance();
+    let id: u64 = s.get(&DataKey::NextId).unwrap();
+    s.set(&DataKey::NextId, &(id + 1));
+    let inv = Invoice {
+        amount,
+        paid: 0,
+        refunded: 0,
+        status: Status::Open,
+        label: label.clone(),
+        created_at: env.ledger().timestamp(),
+    };
+    write_invoice(env, id, &inv);
+    bump_instance(env);
+    InvoiceCreated { id, amount, label }.publish(env);
+    id
+}

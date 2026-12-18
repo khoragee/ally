@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, "index.html"),
         pay: resolve(import.meta.dirname, "pay.html"),
+        receipt: resolve(import.meta.dirname, "receipt.html"),
       },
     },
   },

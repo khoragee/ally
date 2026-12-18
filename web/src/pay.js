@@ -5,6 +5,8 @@ import { connect, lastKind } from "./wallet.js";
 import { getInvoice, incomingTransfers, payDirect } from "./vault.js";
 import { anchorInfo, authenticate, limits, openForm, startDeposit, waitFor } from "./anchor.js";
 import { $, busy, copy, statusOf, toast } from "./ui.js";
+import { ngn, ngnRate } from "./fx.js";
+import { ensureTusdMarket, quoteXlm, swapXlmFor } from "./swap.js";
 
 const q = new URLSearchParams(location.search);
 const vaultId = q.get("v");
@@ -30,6 +32,7 @@ async function load() {
   $("#i-due").textContent = fromUnits(remaining());
   $("#i-paid").textContent = fromUnits(net);
   $("#i-amount").textContent = fromUnits(inv.amount);
+  ngnRate().then((r) => { $("#i-ngn").textContent = r ? `· due ${ngn(fromUnits(remaining()), r)}` : ""; });
   const pct = inv.amount > 0n ? Number((net * 100n) / inv.amount) : 0;
   $("#i-bar").style.width = `${Math.min(pct, 100)}%`;
   const done = inv.status === "Paid" || inv.status === "Cancelled";
@@ -110,15 +113,55 @@ $("#p-faucet").onclick = (e) => busy(e.currentTarget, async () => {
   say(`${token.code} received from the anchor ✓`);
   await refreshBalance();
 });
-$("#p-amount").oninput = (e) => (e.currentTarget.dataset.auto = "0");
+let payWith = "token";
+let quote = null;
+async function refreshQuote() {
+  const box = $("#p-quote");
+  if (payWith !== "xlm") { box.classList.add("hide"); return; }
+  box.classList.remove("hide");
+  box.textContent = "Finding the best price on Stellar's exchange…";
+  quote = null;
+  try {
+    const units = toUnits($("#p-amount").value.replace(/,/g, ""));
+    await ensureTusdMarket(token);
+    quote = await quoteXlm(token, units);
+    box.textContent = quote
+      ? `≈ ${Number(quote.sendAmount).toLocaleString("en-US", { maximumFractionDigits: 4 })} XLM → ${fromUnits(units)} ${token.code}, converted by Stellar's built-in exchange (max 2% slippage)`
+      : `No XLM → ${token.code} market on testnet right now. Pay in ${token.code} instead.`;
+  } catch (e) {
+    box.textContent = "Couldn't get a price right now.";
+    console.warn(e);
+  }
+}
+$("#p-with").onclick = (e) => {
+  const b = e.target.closest("button[data-with]");
+  if (!b) return;
+  payWith = b.dataset.with;
+  $("#p-with").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  $("#p-faucet").classList.toggle("hide", payWith === "xlm");
+  refreshQuote();
+};
+let qTimer;
+$("#p-amount").oninput = (e) => {
+  e.currentTarget.dataset.auto = "0";
+  clearTimeout(qTimer);
+  qTimer = setTimeout(refreshQuote, 500);
+};
 $("#p-pay").onclick = (e) => busy(e.currentTarget, async () => {
   const units = toUnits($("#p-amount").value);
   if (units <= 0n) throw new Error("Enter an amount to pay.");
+  if (payWith === "xlm") {
+    if (!quote) await refreshQuote();
+    if (!quote) throw new Error(`No XLM → ${token.code} price right now.`);
+    const s = await swapXlmFor(wallet, token, units, quote);
+    toast(`Swapped XLM for ${fromUnits(units)} ${token.code}. Paying…`);
+    console.log("swap", txUrl(s.hash));
+  }
   const r = await payDirect(wallet, vaultId, inv.id, units);
   toast(`Paid ${fromUnits(units)} ${token.code}`);
   const box = $("#i-pending");
   box.classList.remove("hide");
-  box.innerHTML = `Payment confirmed. <a href="${txUrl(r.hash)}" target="_blank" rel="noopener">View on Stellar ↗</a>`;
+  box.innerHTML = `Payment confirmed. <a href="${txUrl(r.hash)}" target="_blank" rel="noopener">View on Stellar ↗</a> · <a href="/receipt.html?v=${vaultId}&i=${id}" target="_blank" rel="noopener">Receipt ↗</a>`;
   $("#p-amount").dataset.auto = "1";
   await load();
   await refreshBalance();
@@ -140,12 +183,13 @@ $("#copy-addr").onclick = () => copy(wAddr, "Address copied");
   token = await vaultToken(vaultId);
   document.querySelectorAll(".tok").forEach((el) => (el.textContent = token.code));
   $("#p-faucet").textContent = token.faucet === "issuer" ? "Get 500 test dollars" : `Add test ${token.code} (anchor)`;
+  $("#receipt-link").href = `/receipt.html?v=${vaultId}&i=${id}`;
   wAddr = invoiceAddress(vaultId, id);
   $("#w-addr").textContent = wAddr;
   $("#i-vault").textContent = short(vaultId, 6);
   $("#i-vault").href = contractUrl(vaultId);
   document.title = `Pay ${fromUnits(inv.amount)} ${token.code} · ${inv.label} · Ally`;
-  await QRCode.toCanvas($("#qr"), wAddr, { margin: 1, width: 440, color: { dark: "#13271c", light: "#ffffff" } });
+  await QRCode.toCanvas($("#qr"), wAddr, { margin: 1, width: 440, color: { dark: "#0c0f10", light: "#f6f8f8" } });
   $("#loading").classList.add("hide");
   $("#inv").classList.remove("hide");
   checkPending();

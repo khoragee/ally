@@ -66,6 +66,14 @@ export async function totals(vaultId) {
   };
 }
 
+// The one extra key (the Ally Telegram bot) allowed to create invoices.
+// Returns undefined for vaults deployed before this feature existed.
+export async function getIssuer(vaultId) {
+  try { return (await view(vaultId, "issuer")) ?? null; } catch { return undefined; }
+}
+export const setIssuer = (wallet, vaultId, addr) =>
+  invoke(wallet, vaultId, "set_issuer", [addr ? sv.addr(addr) : xdr.ScVal.scvVoid()]);
+
 export const cancelInvoice = (wallet, vaultId, id) => invoke(wallet, vaultId, "cancel_invoice", [sv.u64(id)]);
 export const refund = (wallet, vaultId, id, to, units) =>
   invoke(wallet, vaultId, "refund", [sv.u64(id), sv.addr(to), sv.i128(units)]);

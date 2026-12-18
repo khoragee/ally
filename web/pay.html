@@ -31,7 +31,7 @@
       <div class="card" style="margin-bottom:16px">
         <div class="amount"><span id="i-due"></span><small><span class="tok">TUSD</span> due</small></div>
         <div class="bar"><div id="i-bar" style="width:0%"></div></div>
-        <div class="muted mono" style="font-size:13px"><span id="i-paid"></span> paid of <span id="i-amount"></span></div>
+        <div class="muted mono" style="font-size:13px"><span id="i-paid"></span> paid of <span id="i-amount"></span> <span id="i-ngn" class="ngn"></span></div>
         <div id="i-pending" class="notice hide"></div>
       </div>
 
@@ -47,6 +47,11 @@
           <div id="w-on" class="hide">
             <p class="muted" style="font-size:14px;margin-bottom:12px"><span id="w-who" class="pill"></span> Balance <span id="w-bal" class="mono">–</span> <span class="tok">TUSD</span></p>
             <label class="field"><span>Amount to pay (<span class="tok">TUSD</span>)</span><input id="p-amount" inputmode="decimal" /></label>
+            <div class="seg" id="p-with" role="radiogroup" aria-label="Pay with">
+              <button type="button" class="on" data-with="token">Pay in <span class="tok">TUSD</span></button>
+              <button type="button" data-with="xlm">Pay with XLM</button>
+            </div>
+            <p id="p-quote" class="muted mono hide" style="font-size:13px;margin:0 0 14px"></p>
             <div class="btn-row">
               <button id="p-pay" class="btn">Pay now</button>
               <button id="p-faucet" class="btn secondary">Get 500 test dollars</button>
@@ -68,7 +73,8 @@
       <div id="paid-banner" class="card hide" style="text-align:center;padding:40px">
         <span class="label"><span class="dot"></span>Paid in full</span>
         <h2 style="margin-top:12px">Thank you. This invoice is paid.</h2>
-        <p class="muted" style="margin:0 auto">The payment is recorded on Stellar. You can close this page.</p>
+        <p class="muted" style="margin:0 auto 20px">The payment is recorded on Stellar.</p>
+        <a id="receipt-link" class="btn" target="_blank" rel="noopener">View receipt</a>
       </div>
     </section>
   </main>

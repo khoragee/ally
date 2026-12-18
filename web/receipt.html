@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Receipt · Ally</title>
+  <link rel="icon" href="/favicon.svg" />
+</head>
+<body class="receipt-page">
+  <nav class="top no-print">
+    <a class="logo" href="/"><span class="logo-mark"></span>Ally</a>
+    <div class="nav-right"><button id="print" class="btn small">Save as PDF</button></div>
+  </nav>
+  <main class="receipt-wrap">
+    <div id="loading" class="empty">Loading receipt…</div>
+    <div id="notfound" class="hide"><h2>Receipt not found</h2><p class="muted">This link may be wrong.</p></div>
+    <article id="rc" class="card receipt hide">
+      <div class="rc-head">
+        <span class="logo"><span class="logo-mark"></span>Ally</span>
+        <span id="r-status" class="status"></span>
+      </div>
+      <span class="label">Receipt · Invoice <span id="r-id" class="mono"></span></span>
+      <h2 id="r-label" style="margin:10px 0 18px"></h2>
+      <div class="amount"><span id="r-paid"></span><small class="tok"></small></div>
+      <div id="r-ngn" class="ngn" style="margin-top:8px"></div>
+      <dl class="rc-list">
+        <div><dt>Invoice amount</dt><dd class="mono"><span id="r-amount"></span> <span class="tok"></span></dd></div>
+        <div><dt>Refunded</dt><dd class="mono" id="r-refunded"></dd></div>
+        <div><dt>Paid to</dt><dd><a id="r-vault" class="mono" target="_blank" rel="noopener"></a></dd></div>
+        <div><dt>Network</dt><dd>Stellar testnet</dd></div>
+      </dl>
+      <span class="label" style="margin-top:22px">Payments</span>
+      <ul id="r-pays" class="log" style="margin-top:8px"><li class="muted">Looking up payments on Stellar…</li></ul>
+      <p class="muted" style="font-size:12.5px;margin-top:22px">Every payment above is a public Stellar transaction. Anyone can verify it with the links. Issued <span id="r-now" class="mono"></span>.</p>
+    </article>
+  </main>
+  <div id="toast"></div>
+  <script type="module" src="/src/receipt.js"></script>
+</body>
+</html>

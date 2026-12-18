@@ -71,7 +71,7 @@
       </div>
 
       <div class="grid stats">
-        <div class="card"><span class="label">Received</span><div id="s-credited" class="stat-value">–</div></div>
+        <div class="card"><span class="label">Received</span><div id="s-credited" class="stat-value accent">–</div></div>
         <div class="card"><span class="label">In vault</span><div id="s-balance" class="stat-value">–</div></div>
         <div class="card"><span class="label">Unassigned</span><div id="s-unalloc" class="stat-value">–</div></div>
         <div class="card"><span class="label">Paid out</span><div id="s-out" class="stat-value">–</div></div>
@@ -92,7 +92,7 @@
             <h3>New invoice</h3>
             <form id="new-inv">
               <label class="field"><span>What it's for</span><input id="inv-label" maxlength="80" placeholder="Logo design for Acme" required /></label>
-              <label class="field"><span>Amount (<span class="tok">TUSD</span>)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /></label>
+              <label class="field"><span>Amount (<span class="tok">TUSD</span>)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /><span id="inv-ngn" class="ngn" style="display:block;margin-top:6px"></span></label>
               <button class="btn" type="submit">Create invoice</button>
             </form>
           </div>
@@ -108,6 +108,7 @@
             <h3>Telegram alerts</h3>
             <p class="muted" style="font-size:14px">Get a message the moment a client pays, on your phone.</p>
             <a id="tg-link" class="btn secondary" target="_blank" rel="noopener">Get Telegram alerts</a>
+            <div id="tg-issuer" class="notice hide"></div>
           </div>
           <div class="card">
             <h3>Activity</h3>

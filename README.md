@@ -55,6 +55,10 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Web app (dashboard + pay page) | Done (`web/`). Test wallet in the browser or Varial. The vault owner is also its reconciler, so the dashboard matches W-address payments itself; no server needed. |
 | Currencies | Each vault picks one at creation: **TUSD** (in-app faucet, for quick testing) or **testnet USDC**. Payers add test USDC through Stellar's test anchor (SEP-24 deposit), the same partner that handles the cash-out. |
 | Bank cash-out (SEP-10 + SEP-24) | Done for USDC vaults (`web/src/anchor.js`): vault → wallet, sign in to the anchor, the anchor's own form, send with memo, track until paid. On testnet the anchor is Stellar's `testanchor.stellar.org`; on mainnet it would be a licensed Naira anchor. **Verified live on testnet (Dec 18):** 5 USDC vault → wallet → anchor, paid out 4.5 after the anchor's fee. |
+| Invoices from Telegram (`/invoice 10 Logo design`) | Built, **not yet verified live**. The owner approves a per-chat bot key once (`set_issuer`); that key can only call `issue_invoice`, never move money. Needs vaults created with the Dec 18 contract code. |
+| Pay with XLM (path payments) | Built, **not yet verified live**. The pay page quotes XLM → invoice currency on Stellar's built-in exchange (Horizon `/paths/strict-receive`), swaps with max 2% slippage, then pays. On testnet the TUSD issuer keeps a standing offer so a market always exists. |
+| Naira price + receipts | Built, **not yet verified live**. ₦ equivalents use a live USD→NGN rate (open.er-api.com, display only). `receipt.html` shows the invoice and every payment with its Stellar transaction; "Save as PDF" prints it. |
+| Passkey wallet | Not built yet. |
 | Yield on idle funds (Blend) | Not built yet. |
 
 ## How to run
