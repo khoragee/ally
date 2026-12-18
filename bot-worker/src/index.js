@@ -92,8 +92,11 @@ async function onUpdate(update, env) {
       return send(env, chat, "That doesn't look like an Ally vault on testnet. Check the id on your dashboard.");
     }
     const subs = await getSubs(env);
-    const list = (subs[vault] ||= []);
-    if (!list.includes(chat)) list.push(chat);
+    // Re-insert so the most recently connected vault is last (newest).
+    const list = (subs[vault] || []).filter((c) => c !== chat);
+    list.push(chat);
+    delete subs[vault];
+    subs[vault] = list;
     await env.ALLY.put("subs", JSON.stringify(subs));
     return send(env, chat, `✅ Alerts on for vault ${shortVault(vault)}.\nI'll message you here whenever an invoice gets paid. Send /stop to turn alerts off.`);
   }
@@ -120,18 +123,25 @@ async function onInvoice(env, chat, text) {
   const p = parseInvoice(text);
   if (p.error) return send(env, chat, p.error);
   const subs = await getSubs(env);
-  const vault = Object.keys(subs).find((v) => subs[v].includes(chat));
-  if (!vault) {
+  // Newest connected vault first; skip vaults made before /invoice existed.
+  const mine = Object.keys(subs).filter((v) => subs[v].includes(chat)).reverse();
+  if (!mine.length) {
     return send(env, chat, `Connect your vault first: open ${env.APP_URL} and tap "Get Telegram alerts".`);
+  }
+  let vault = null;
+  let allowed;
+  for (const v of mine) {
+    try {
+      allowed = await read(env, v, "issuer");
+      vault = v;
+      break;
+    } catch { /* older vault without issue_invoice */ }
+  }
+  if (!vault) {
+    return send(env, chat, "Your connected vault was created before Telegram invoices existed. Create a new vault on the dashboard, tap \"Get Telegram alerts\", then try again.");
   }
   const kp = await issuerKeypair(env.WEBHOOK_SECRET, vault, chat);
   const me = kp.publicKey();
-  let allowed;
-  try {
-    allowed = await read(env, vault, "issuer");
-  } catch {
-    return send(env, chat, "This vault was created before Telegram invoices existed. Create a new vault on the dashboard to use /invoice.");
-  }
   if (allowed !== me) {
     await ensureFunded(env, me);
     return send(env, chat, [
