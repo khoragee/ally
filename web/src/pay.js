@@ -75,15 +75,40 @@ async function useWallet(kind) {
   await refreshBalance();
 }
 
+let balance = 0n;
 async function refreshBalance() {
-  const b = await tokenBalance(wallet.address, token.contractId);
-  $("#w-bal").textContent = fromUnits(b);
-  $("#p-faucet").classList.toggle("hide", !token.faucet || b >= toUnits(token.faucet === "issuer" ? "100" : "1"));
+  balance = await tokenBalance(wallet.address, token.contractId);
+  $("#w-bal").textContent = fromUnits(balance);
+  guide();
+}
+
+// Testers asked "which one do I click next?": when the wallet can't cover the
+// payment yet, make "get test money" step 1 and "Pay now" step 2.
+function guide() {
+  const pay = $("#p-pay");
+  const fau = $("#p-faucet");
+  let need = remaining();
+  try { need = toUnits($("#p-amount").value.replace(/,/g, "")) || need; } catch { /* keep remaining */ }
+  const short = payWith === "token" && token.faucet && balance < need;
+  fau.classList.toggle("hide", !short);
+  if (short) {
+    pay.parentNode.insertBefore(fau, pay);
+    fau.className = "btn";
+    pay.className = "btn secondary";
+    fau.textContent = token.faucet === "issuer" ? "1 · Get 500 test dollars" : "1 · Add test USDC";
+    pay.textContent = "2 · Pay now";
+  } else {
+    pay.parentNode.insertBefore(pay, fau);
+    pay.className = "btn";
+    fau.className = "btn secondary";
+    pay.textContent = "Pay now";
+  }
 }
 
 $("#w-test").onclick = (e) => busy(e.currentTarget, () => useWallet("test"));
 $("#w-varial").onclick = (e) => busy(e.currentTarget, () => useWallet("varial"));
-$("#p-faucet").onclick = (e) => busy(e.currentTarget, async () => {
+$("#p-faucet").onclick = (e) => busy(e.currentTarget, () => addTestMoney()).then(() => wallet && guide());
+async function addTestMoney() {
   if (token.faucet === "issuer") {
     await faucet(wallet, "500");
     toast("500 test dollars added");
@@ -112,7 +137,7 @@ $("#p-faucet").onclick = (e) => busy(e.currentTarget, async () => {
   });
   say(`${token.code} received from the anchor ✓`);
   await refreshBalance();
-});
+}
 let payWith = "token";
 let quote = null;
 async function refreshQuote() {
@@ -138,7 +163,7 @@ $("#p-with").onclick = (e) => {
   if (!b) return;
   payWith = b.dataset.with;
   $("#p-with").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  $("#p-faucet").classList.toggle("hide", payWith === "xlm");
+  guide();
   refreshQuote();
 };
 let qTimer;
@@ -146,6 +171,7 @@ $("#p-amount").oninput = (e) => {
   e.currentTarget.dataset.auto = "0";
   clearTimeout(qTimer);
   qTimer = setTimeout(refreshQuote, 500);
+  if (wallet) guide();
 };
 $("#p-pay").onclick = (e) => busy(e.currentTarget, async () => {
   const units = toUnits($("#p-amount").value);
