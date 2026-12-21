@@ -23,7 +23,7 @@
       <div>
         <span class="label"><span class="dot"></span>Built on Stellar · Bell upgrade</span>
         <h1 style="margin-top:18px">Get paid. Know <em>exactly</em> who paid.</h1>
-        <p>Every invoice gets its own Stellar address. Clients pay it from any wallet, and Ally matches the payment to the invoice for you. No memos, no screenshots, no guessing.</p>
+        <p>Every invoice gets its own Stellar address. Clients pay in one tap on the pay page, or from a Stellar wallet that supports the new invoice addresses, and Ally matches the payment to the invoice for you. No memos, no screenshots, no guessing.</p>
         <div class="btn-row">
           <button id="start-test" class="btn">Try it with a test wallet</button>
           <button id="start-varial" class="btn secondary">Connect Varial</button>
@@ -35,7 +35,7 @@
         <ol class="steps">
           <li><strong>Create an invoice.</strong> Ally gives it its own address.</li>
           <li><strong>Send the pay link</strong> to your client.</li>
-          <li><strong>They pay</strong> from any wallet, or in one tap on the pay page.</li>
+          <li><strong>They pay</strong> in one tap on the pay page, or from a Stellar wallet that supports W-addresses (like Varial).</li>
           <li><strong>Ally matches it.</strong> The invoice flips to Paid, partial and over-payments included.</li>
         </ol>
         <div class="notice"><span class="label">How</span><br />One smart contract holds the money. Each invoice address is that contract plus an invoice number (a CAP-84 muxed address, <span class="mono">W…</span>).</div>
@@ -58,7 +58,7 @@
         <div class="card"><h3>Pay with anything</h3><p class="muted">Clients pay in dollars, or with XLM: Stellar's built-in exchange converts it on the way in.</p></div>
         <div class="card"><h3>Receipts and Naira prices</h3><p class="muted">Every invoice shows its ₦ value, and payers get a receipt they can save as a PDF.</p></div>
         <div class="card"><h3>Cash out to your bank</h3><p class="muted">Move money to a Stellar anchor that pays out to a bank. On testnet that's Stellar's test anchor.</p></div>
-        <div class="card"><h3>Partial and over-payments</h3><p class="muted">Pay in parts, see what's still due, and refund anything extra.</p></div>
+        <div class="card"><h3>Escrow for new clients</h3><p class="muted">Turn on "hold until approved": the client's money is locked in your vault until they release it, so both sides can trust the deal.</p></div>
         <div class="card"><h3>Your money, your contract</h3><p class="muted">Funds sit in your own vault contract on Stellar. Nobody else can move them, including Ally.</p></div>
       </div>
 
@@ -100,7 +100,7 @@
 
       <div class="grid stats">
         <div class="card"><span class="label">Received</span><div id="s-credited" class="stat-value accent">–</div></div>
-        <div class="card"><span class="label">In vault</span><div id="s-balance" class="stat-value">–</div></div>
+        <div class="card"><span class="label">In vault</span><div id="s-balance" class="stat-value">–</div><div id="s-held" class="ngn"></div></div>
         <div class="card"><span class="label">Unassigned</span><div id="s-unalloc" class="stat-value">–</div></div>
         <div class="card"><span class="label">Paid out</span><div id="s-out" class="stat-value">–</div></div>
       </div>
@@ -121,6 +121,7 @@
             <form id="new-inv">
               <label class="field"><span>What it's for</span><input id="inv-label" maxlength="80" placeholder="Logo design for Acme" required /></label>
               <label class="field"><span>Amount (<span class="tok">TUSD</span>)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /><span id="inv-ngn" class="ngn" style="display:block;margin-top:6px"></span></label>
+              <label class="check" id="hold-row"><input type="checkbox" id="inv-hold" /> <span><strong>Hold until the client approves</strong> (escrow). The client's money stays locked in your vault until they tap Release, or 7 days after they pay. Builds trust with new clients.</span></label>
               <button class="btn" type="submit">Create invoice</button>
             </form>
           </div>

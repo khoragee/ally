@@ -29,7 +29,15 @@ fn setup<'a>() -> Setup<'a> {
     let reconciler = Address::generate(&env);
     let vault = env.register(AllyVault, (&owner, &reconciler, &sac.address()));
     let client = AllyVaultClient::new(&env, &vault);
-    Setup { env, vault, client, usdc, usdc_admin, owner, reconciler }
+    Setup {
+        env,
+        vault,
+        client,
+        usdc,
+        usdc_admin,
+        owner,
+        reconciler,
+    }
 }
 
 fn e(err: Error) -> soroban_sdk::Error {
@@ -101,7 +109,8 @@ fn same_transfer_cannot_be_recorded_twice() {
     let payer = Address::generate(&t.env);
     t.usdc_admin.mint(&payer, &1_000);
     let id = t.client.create_invoice(&100, &label(&t.env, "a"));
-    t.usdc.transfer(&payer, &MuxedAddress::new(&t.vault, id), &200);
+    t.usdc
+        .transfer(&payer, &MuxedAddress::new(&t.vault, id), &200);
     t.client.record_payment(&id, &100, &hash(&t.env, 7), &0);
     let again = t.client.try_record_payment(&id, &100, &hash(&t.env, 7), &0);
     assert_eq!(again, Err(Ok(e(Error::AlreadyRecorded))));
@@ -115,7 +124,8 @@ fn reconciler_cannot_credit_money_that_never_arrived() {
     let payer = Address::generate(&t.env);
     t.usdc_admin.mint(&payer, &1_000);
     let id = t.client.create_invoice(&500, &label(&t.env, "a"));
-    t.usdc.transfer(&payer, &MuxedAddress::new(&t.vault, id), &100);
+    t.usdc
+        .transfer(&payer, &MuxedAddress::new(&t.vault, id), &100);
     let r = t.client.try_record_payment(&id, &500, &hash(&t.env, 2), &0);
     assert_eq!(r, Err(Ok(e(Error::CreditExceedsReceived))));
     t.client.record_payment(&id, &100, &hash(&t.env, 2), &0);
@@ -162,7 +172,8 @@ fn cancelled_invoice_blocks_pay_but_refunds_everything() {
     let r = t.client.try_pay(&payer, &id, &10);
     assert_eq!(r, Err(Ok(e(Error::InvoiceCancelled))));
     // A late W-address transfer still gets recorded so it can be returned.
-    t.usdc.transfer(&payer, &MuxedAddress::new(&t.vault, id), &30);
+    t.usdc
+        .transfer(&payer, &MuxedAddress::new(&t.vault, id), &30);
     t.client.record_payment(&id, &30, &hash(&t.env, 9), &0);
     assert_eq!(t.client.refundable(&id), 150);
     t.client.refund(&id, &payer, &150);
@@ -242,7 +253,11 @@ fn issuer_can_only_create_invoices_after_owner_allows_it() {
     let bot = Address::generate(&s.env);
     // Not allowed yet.
     assert_eq!(
-        s.client.try_issue_invoice(&bot, &100, &label(&s.env, "Logo")).err().unwrap().unwrap(),
+        s.client
+            .try_issue_invoice(&bot, &100, &label(&s.env, "Logo"))
+            .err()
+            .unwrap()
+            .unwrap(),
         e(Error::NotIssuer)
     );
     s.client.set_issuer(&Some(bot.clone()));
@@ -253,14 +268,22 @@ fn issuer_can_only_create_invoices_after_owner_allows_it() {
     // Another key is refused.
     let other = Address::generate(&s.env);
     assert_eq!(
-        s.client.try_issue_invoice(&other, &5, &label(&s.env, "x")).err().unwrap().unwrap(),
+        s.client
+            .try_issue_invoice(&other, &5, &label(&s.env, "x"))
+            .err()
+            .unwrap()
+            .unwrap(),
         e(Error::NotIssuer)
     );
     // Owner revokes.
     s.client.set_issuer(&None);
     assert_eq!(s.client.issuer(), None);
     assert_eq!(
-        s.client.try_issue_invoice(&bot, &5, &label(&s.env, "x")).err().unwrap().unwrap(),
+        s.client
+            .try_issue_invoice(&bot, &5, &label(&s.env, "x"))
+            .err()
+            .unwrap()
+            .unwrap(),
         e(Error::NotIssuer)
     );
     let _ = (&s.owner, &s.reconciler, &s.vault, &s.usdc, &s.usdc_admin);
@@ -274,4 +297,158 @@ fn issue_invoice_requires_the_issuers_signature() {
     s.client.issue_invoice(&bot, &7, &label(&s.env, "Tea"));
     let auths = s.env.auths();
     assert_eq!(auths[0].0, bot);
+}
+
+// ---------- escrow: "hold until approved" ----------
+
+fn held_setup<'a>() -> (Setup<'a>, Address, u64) {
+    let t = setup();
+    let payer = Address::generate(&t.env);
+    t.usdc_admin.mint(&payer, &1_000);
+    let id = t
+        .client
+        .create_held_invoice(&100, &label(&t.env, "Logo"), &7);
+    (t, payer, id)
+}
+
+#[test]
+fn held_payment_cannot_be_paid_out_until_released() {
+    use soroban_sdk::testutils::Ledger;
+    let (t, payer, id) = held_setup();
+    t.env.ledger().set_timestamp(1_000);
+    t.client.pay(&payer, &id, &100);
+    assert_eq!(t.client.get_invoice(&id).status, Status::Paid);
+    assert_eq!(t.client.held(), 100);
+    let esc = t.client.escrow(&id).unwrap();
+    assert_eq!(esc.payer, Some(payer.clone()));
+    assert_eq!(esc.release_at, 1_000 + 7 * 86_400);
+    let owner_wallet = MuxedAddress::from(&t.owner);
+    assert_eq!(
+        t.client
+            .try_payout(&owner_wallet, &1)
+            .err()
+            .unwrap()
+            .unwrap(),
+        e(Error::FundsHeld)
+    );
+
+    // The payer approves: the money becomes the freelancer's.
+    t.client.release(&id);
+    assert_eq!(t.env.auths()[0].0, payer);
+    assert_eq!(t.client.held(), 0);
+    t.client.payout(&owner_wallet, &100);
+    assert_eq!(t.usdc.balance(&t.owner), 100);
+    assert_eq!(
+        t.client.try_release(&id).err().unwrap().unwrap(),
+        e(Error::AlreadyReleased)
+    );
+}
+
+#[test]
+fn unheld_money_can_still_be_paid_out_next_to_held_money() {
+    let (t, payer, id) = held_setup();
+    let plain = t.client.create_invoice(&50, &label(&t.env, "Plain"));
+    t.client.pay(&payer, &id, &100);
+    t.client.pay(&payer, &plain, &50);
+    let to = MuxedAddress::from(&t.owner);
+    assert_eq!(
+        t.client.try_payout(&to, &51).err().unwrap().unwrap(),
+        e(Error::FundsHeld)
+    );
+    t.client.payout(&to, &50);
+    assert_eq!(t.usdc.balance(&t.vault), 100);
+}
+
+#[test]
+fn only_the_first_payer_can_pay_a_held_invoice() {
+    let (t, payer, id) = held_setup();
+    t.client.pay(&payer, &id, &40);
+    let other = Address::generate(&t.env);
+    t.usdc_admin.mint(&other, &100);
+    assert_eq!(
+        t.client.try_pay(&other, &id, &60).err().unwrap().unwrap(),
+        e(Error::NotPayer)
+    );
+    t.client.pay(&payer, &id, &60);
+    assert_eq!(t.client.held(), 100);
+}
+
+#[test]
+fn before_the_deadline_release_needs_the_payer_after_it_anyone() {
+    use soroban_sdk::testutils::Ledger;
+    let t = setup();
+    let payer = Address::generate(&t.env);
+    t.usdc_admin.mint(&payer, &100);
+    let id = t
+        .client
+        .create_held_invoice(&100, &label(&t.env, "Logo"), &7);
+    t.env.ledger().set_timestamp(10);
+    t.client.pay(&payer, &id, &100);
+
+    // Without mocked auth, a release before the deadline must be signed by the payer.
+    t.env.set_auths(&[]);
+    assert!(t.client.try_release(&id).is_err());
+
+    // After 7 days anyone can release, with no signature.
+    t.env.ledger().set_timestamp(10 + 7 * 86_400);
+    t.client.release(&id);
+    assert_eq!(t.client.held(), 0);
+}
+
+#[test]
+fn held_money_can_only_be_refunded_to_the_payer() {
+    let (t, payer, id) = held_setup();
+    t.client.pay(&payer, &id, &100);
+    let stranger = Address::generate(&t.env);
+    assert_eq!(
+        t.client
+            .try_refund(&id, &stranger, &100)
+            .err()
+            .unwrap()
+            .unwrap(),
+        e(Error::NotPayer)
+    );
+    assert_eq!(
+        t.client
+            .try_refund(&id, &payer, &101)
+            .err()
+            .unwrap()
+            .unwrap(),
+        e(Error::RefundExceedsRefundable)
+    );
+    t.client.refund(&id, &payer, &100);
+    assert_eq!(t.usdc.balance(&payer), 1_000);
+    assert_eq!(t.client.held(), 0);
+    assert_eq!(t.client.get_invoice(&id).status, Status::Open);
+}
+
+#[test]
+fn held_invoices_refuse_w_address_credits_and_bad_hold_days() {
+    let (t, _payer, id) = held_setup();
+    assert_eq!(
+        t.client
+            .try_record_payment(&id, &10, &hash(&t.env, 1), &0)
+            .err()
+            .unwrap()
+            .unwrap(),
+        e(Error::PayOnPayPage)
+    );
+    assert_eq!(
+        t.client
+            .try_create_held_invoice(&10, &label(&t.env, "x"), &0)
+            .err()
+            .unwrap()
+            .unwrap(),
+        e(Error::InvalidHoldDays)
+    );
+    assert_eq!(
+        t.client.try_release(&id).err().unwrap().unwrap(),
+        e(Error::NothingHeld)
+    );
+    let plain = t.client.create_invoice(&10, &label(&t.env, "plain"));
+    assert_eq!(t.client.escrow(&plain), None);
+    assert_eq!(
+        t.client.try_release(&plain).err().unwrap().unwrap(),
+        e(Error::NothingHeld)
+    );
 }

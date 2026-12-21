@@ -2,10 +2,11 @@
 import "./style.css";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import {
-  cfg, contractUrl, ensureFunded, faucet, friendlyError, fromUnits, invoke, invoiceAddress, short, sv, toUnits, txUrl,
+  cfg, contractUrl, ensureFunded, ensureTrustline, faucet, friendlyError, fromUnits, invoke, invoiceAddress, short, sv, toUnits, txUrl,
 } from "./net.js";
 import {
-  cancelInvoice, createInvoice, createVault, getInvoice, payDirect, payout, sendToAddress, setIssuer, syncPayments,
+  cancelInvoice, createHeldInvoice, createInvoice, createVault, getInvoice, payDirect, payout, releaseEscrow, sendToAddress,
+  setIssuer, syncPayments, heldTotal,
 } from "./vault.js";
 import { $, statusOf, toast } from "./ui.js";
 
@@ -64,8 +65,8 @@ async function step(list, text, fn) {
 }
 
 // A cheat attempt that must be refused (simulation fails, nothing is submitted).
-async function cheat(text, fn) {
-  const r = row("#cheat", text);
+async function cheat(text, fn, list = "#cheat") {
+  const r = row(list, text);
   try {
     await fn();
     r.fail(new Error("Unexpectedly allowed"));
@@ -86,6 +87,7 @@ $("#run").onclick = async (e) => {
   btn.textContent = "Running…";
   $("#flow").innerHTML = "";
   $("#cheat").innerHTML = "";
+  $("#escrow").innerHTML = "";
   $("#done").classList.add("hide");
   const t0 = Date.now();
   const tick = setInterval(() => ($("#timer").textContent = `${Math.round((Date.now() - t0) / 1000)} s`), 500);
@@ -145,6 +147,25 @@ $("#run").onclick = async (e) => {
       ({ hash: (await setIssuer(freelancer, vault.id, bot.address)).hash }));
     await cheat("The Telegram bot's key tries to move the vault's money", () =>
       payout(bot, vault.id, bot.address, toUnits("10")));
+
+    // ---------- part 3: escrow ----------
+    const inv3 = await step("#escrow", "The freelancer creates invoice #3 with “Hold until the client approves”: 20 TUSD", async () =>
+      createHeldInvoice(freelancer, vault.id, toUnits("20"), "Website (escrow)", 7));
+    await step("#escrow", "The client pays 20 TUSD. It's locked in the vault, not the freelancer's", async () => {
+      const r = await payDirect(client, vault.id, inv3.id, toUnits("20"));
+      return { hash: r.hash, note: `→ ${fromUnits(await heldTotal(vault.id))} held` };
+    });
+    await cheat("The freelancer tries to cash out everything (30 TUSD), including the held 20", () =>
+      payout(freelancer, vault.id, freelancer.address, toUnits("30")), "#escrow");
+    await cheat("A stranger tries to release the held money early", () =>
+      releaseEscrow(stranger, vault.id, inv3.id), "#escrow");
+    await step("#escrow", "The work is delivered: the client taps Release", async () => ({
+      hash: (await releaseEscrow(client, vault.id, inv3.id)).hash,
+    }));
+    await step("#escrow", "Now the freelancer can cash out all 30 TUSD", async () => {
+      await ensureTrustline(freelancer, cfg.token);
+      return { hash: (await payout(freelancer, vault.id, freelancer.address, toUnits("30"))).hash };
+    });
 
     clearInterval(tick);
     const secs = Math.round((Date.now() - t0) / 1000);

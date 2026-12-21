@@ -74,6 +74,30 @@ export async function getIssuer(vaultId) {
 export const setIssuer = (wallet, vaultId, addr) =>
   invoke(wallet, vaultId, "set_issuer", [addr ? sv.addr(addr) : xdr.ScVal.scvVoid()]);
 
+// ---------- escrow ("hold until approved") ----------
+export async function createHeldInvoice(wallet, vaultId, amountUnits, label, days = 7) {
+  const r = await invoke(wallet, vaultId, "create_held_invoice", [sv.i128(amountUnits), sv.str(label), sv.u32(days)]);
+  return { id: BigInt(r.value), hash: r.hash };
+}
+// null = not a held invoice; undefined = vault made before escrow existed.
+export async function getEscrow(vaultId, id) {
+  try {
+    const e = await view(vaultId, "escrow", [sv.u64(id)]);
+    if (!e) return null;
+    return {
+      payer: e.payer ?? null,
+      holdDays: Number(e.hold_days),
+      releaseAt: Number(e.release_at),
+      held: BigInt(e.held),
+      released: e.released === true,
+    };
+  } catch { return undefined; }
+}
+export async function heldTotal(vaultId) {
+  try { return BigInt(await view(vaultId, "held")); } catch { return undefined; }
+}
+export const releaseEscrow = (wallet, vaultId, id) => invoke(wallet, vaultId, "release", [sv.u64(id)]);
+
 export const cancelInvoice = (wallet, vaultId, id) => invoke(wallet, vaultId, "cancel_invoice", [sv.u64(id)]);
 export const refund = (wallet, vaultId, id, to, units) =>
   invoke(wallet, vaultId, "refund", [sv.u64(id), sv.addr(to), sv.i128(units)]);

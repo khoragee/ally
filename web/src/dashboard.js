@@ -6,7 +6,7 @@ import { connect, forget, lastKind } from "./wallet.js";
 import {
   cancelInvoice, createInvoice, createVault, forgetVault, listInvoices, payout, refund,
   savedVault, syncPayments, totals, useExistingVault,
-  getIssuer, setIssuer,
+  getIssuer, setIssuer, createHeldInvoice, getEscrow, heldTotal,
 } from "./vault.js";
 import { $, busy, copy, esc, statusOf, toast } from "./ui.js";
 import { TELEGRAM_BOT } from "./settings.js";
@@ -135,8 +135,14 @@ $("#new-vault").onclick = (e) => {
 
 // ---------- data ----------
 async function refresh() {
-  const [list, t, bal] = await Promise.all([listInvoices(vault.id), totals(vault.id), tokenBalance(wallet.address, token.contractId)]);
+  const [list, t, bal, held] = await Promise.all([
+    listInvoices(vault.id), totals(vault.id), tokenBalance(wallet.address, token.contractId), heldTotal(vault.id),
+  ]);
   invoices = list;
+  // Escrow state for invoices that have money on them (null = not held).
+  await Promise.all(invoices.map(async (inv) => { inv.escrow = held === undefined ? null : await getEscrow(vault.id, inv.id); }));
+  $("#hold-row").classList.toggle("hide", held === undefined);
+  $("#s-held").textContent = held ? `${fromUnits(held)} held in escrow` : "";
   $("#s-credited").textContent = fromUnits(t.credited);
   $("#s-balance").textContent = fromUnits(t.balance);
   $("#s-unalloc").textContent = fromUnits(t.unallocated);
@@ -153,12 +159,18 @@ function render() {
   }
   tb.innerHTML = invoices.map((inv) => {
     const st = statusOf(inv);
-    const over = inv.paid - inv.refunded - (inv.status === "Cancelled" ? 0n : inv.amount);
+    const esc_ = inv.escrow;
+    const holding = esc_ && !esc_.released && esc_.held > 0n;
+    const over = holding ? 0n : inv.paid - inv.refunded - (inv.status === "Cancelled" ? 0n : inv.amount);
+    const heldTag = esc_ && !esc_.released
+      ? ` <span class="status Held" title="Escrow: released by the client, or automatically after the hold period">${holding ? `Held · auto ${new Date(esc_.releaseAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Escrow"}</span>`
+      : esc_ && esc_.released ? ` <span class="status Paid">Released</span>` : "";
     const actions = [
       `<button class="btn ghost small" data-act="copy" data-id="${inv.id}">Copy link</button>`,
       `<a class="btn ghost small" href="${payLink(inv.id)}" target="_blank" rel="noopener">Open</a>`,
       inv.paid > 0n ? `<a class="btn ghost small" href="/receipt.html?v=${vault.id}&i=${inv.id}" target="_blank" rel="noopener">Receipt</a>` : "",
       over > 0n ? `<button class="btn ghost small" data-act="refund" data-id="${inv.id}">Refund ${fromUnits(over)}</button>` : "",
+      holding ? `<button class="btn ghost small" data-act="refund-held" data-id="${inv.id}">Refund client</button>` : "",
       inv.status === "Open" ? `<button class="btn ghost small" data-act="cancel" data-id="${inv.id}">Cancel</button>` : "",
     ].join(" ");
     return `<tr>
@@ -166,7 +178,7 @@ function render() {
       <td>${esc(inv.label)}</td>
       <td class="num">${fromUnits(inv.amount)}</td>
       <td class="num">${fromUnits(inv.paid - inv.refunded)}</td>
-      <td><span class="status ${st}">${st}</span></td>
+      <td><span class="status ${st}">${st}</span>${heldTag}</td>
       <td style="white-space:nowrap">${actions}</td>
     </tr>`;
   }).join("");
@@ -224,7 +236,8 @@ $("#new-inv").onsubmit = (e) => {
     const label = $("#inv-label").value.trim();
     const units = toUnits($("#inv-amount").value);
     if (units <= 0n) throw new Error("Amount must be more than zero.");
-    const r = await createInvoice(wallet, vault.id, units, label);
+    const hold = $("#inv-hold").checked;
+    const r = hold ? await createHeldInvoice(wallet, vault.id, units, label, 7) : await createInvoice(wallet, vault.id, units, label);
     log(`<span>Invoice #${r.id} · ${esc(label)}</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
     $("#new-inv").reset();
     $("#inv-ngn").textContent = "";
@@ -312,6 +325,15 @@ $("#rows").onclick = (e) => {
     return busy(b, async () => {
       const r = await refund(wallet, vault.id, inv.id, to.trim(), over);
       log(`<span>Refunded <span class="mono">${fromUnits(over)}</span> on #${inv.id}</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
+      await refresh();
+    });
+  }
+  if (act === "refund-held") {
+    const e = inv.escrow;
+    if (!confirm(`Refund the held ${fromUnits(e.held)} ${token.code} on invoice #${inv.id} to the client (${short(e.payer, 4)})?`)) return;
+    return busy(b, async () => {
+      const r = await refund(wallet, vault.id, inv.id, e.payer, e.held);
+      log(`<span>Refunded held <span class="mono">${fromUnits(e.held)}</span> on #${inv.id} to the client</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
       await refresh();
     });
   }

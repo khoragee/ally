@@ -12,7 +12,7 @@ Built for **Stellar Hacks: Full Orbit** (Dec 2026) on the **Bell upgrade (Protoc
 muxed contract addresses ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)):
 a contract address plus a 64-bit id, written `W...`.
 
-> **Judges:** [useallya.vercel.app/judge.html](https://useallya.vercel.app/judge.html) runs a whole invoice on testnet in one click (vault, payment to the invoice's W-address, automatic matching, one-tap payment), then six cheating attempts the contract refuses. Every step links to its transaction.
+> **Judges:** [useallya.vercel.app/judge.html](https://useallya.vercel.app/judge.html) runs a whole invoice on testnet in one click (vault, payment to the invoice's W-address, automatic matching, one-tap payment), then eight cheating attempts the contract refuses and an escrow payment the client releases. Every step links to its transaction.
 
 ## Who it is for
 
@@ -60,6 +60,7 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Invoices from Telegram (`/invoice 10 Logo design`) | Done. **Verified live on testnet (Dec 18):** approved once, then `/invoice 10 church design` created invoice #1 with a pay link. The owner approves a per-chat bot key once (`set_issuer`); that key can only call `issue_invoice`, never move money. Needs vaults created with the Dec 18 contract code. |
 | Pay with XLM (path payments) | Done. **Verified live on testnet (Dec 18):** XLM → 10 TUSD swap, then the invoice was paid in full. The pay page quotes XLM → invoice currency on Stellar's built-in exchange (Horizon `/paths/strict-receive`), swaps with max 2% slippage, then pays. On testnet the TUSD issuer keeps a standing offer so a market always exists. |
 | Naira price + receipts | Done. **Verified live on testnet (Dec 18):** receipt for invoice #1 shows ≈ ₦13,863 and the payment with its transaction link. ₦ equivalents use a live USD→NGN rate (open.er-api.com, display only). `receipt.html` shows the invoice and every payment with its Stellar transaction; "Save as PDF" prints it. |
+| Escrow: "hold until approved" | Built Dec 21, **not yet verified live**. Asked for by a tester ("secure the payment"). See *Escrow* below. Needs vaults created with the Dec 21 contract code. |
 | Passkey wallet | Not built yet. |
 | Yield on idle funds (Blend) | Not built yet. |
 
@@ -132,3 +133,21 @@ Filled in by `npm run demo` (`deployments/testnet.json`).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Escrow ("hold until approved")
+
+A tester asked for a way to "secure the payment". New clients and freelancers often don't trust each other: the client fears paying for work that never comes, and the freelancer fears starting without proof the money exists. A held invoice fixes both:
+
+1. The freelancer ticks **Hold until the client approves** when creating the invoice.
+2. The client pays on the pay page. The money is locked in the freelancer's vault: they can see it, but `payout` refuses to touch it (`FundsHeld`).
+3. When the work arrives, the client taps **Release**. If nobody does, anyone can release it after the hold period (7 days), so the freelancer is never stuck.
+4. Until then the freelancer can refund it, but **only to the wallet that paid** (`NotPayer` otherwise).
+
+Honest limits:
+
+- **Pay page only.** Held invoices refuse W-address credits (`PayOnPayPage`), because the contract must know which wallet paid in order to let it release.
+- **One payer per held invoice.** Only the first paying wallet can add more or release.
+- **No referee.** It proves the money is there and lets the client approve it. It doesn't settle disputes: if the work is bad, the client can't force a refund, only the freelancer can refund. A dispute or arbitration step is future work.
+- **Mainnet:** holding funds for others can be a regulated activity in some countries. Ally never holds the money itself (it stays in the freelancer's own vault contract), but a mainnet launch would need a legal check.
+
+Contract tests: `held_payment_cannot_be_paid_out_until_released`, `unheld_money_can_still_be_paid_out_next_to_held_money`, `only_the_first_payer_can_pay_a_held_invoice`, `before_the_deadline_release_needs_the_payer_after_it_anyone`, `held_money_can_only_be_refunded_to_the_payer`, `held_invoices_refuse_w_address_credits_and_bad_hold_days`.

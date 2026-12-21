@@ -14,7 +14,7 @@ import { notify, paidMessage } from "./notify.js";
 const STATUS = ["Open", "Paid", "Cancelled"];
 const ERRORS = {
   1: "InvalidAmount", 2: "InvoiceNotFound", 3: "InvoiceCancelled", 4: "AlreadyRecorded",
-  5: "CreditExceedsReceived", 6: "RefundExceedsRefundable", 7: "InsufficientBalance", 8: "ReservedId", 9: "NotIssuer",
+  5: "CreditExceedsReceived", 6: "RefundExceedsRefundable", 7: "InsufficientBalance", 8: "ReservedId", 9: "NotIssuer", 10: "PayOnPayPage", 11: "NotPayer", 12: "AlreadyReleased", 13: "NothingHeld", 14: "FundsHeld", 15: "InvalidHoldDays",
 };
 
 export function normalizeInvoice(raw) {

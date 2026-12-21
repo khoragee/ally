@@ -2,7 +2,7 @@ import "./style.css";
 import QRCode from "qrcode";
 import { contractUrl, ensureTrustline, faucet, fromUnits, invoiceAddress, server, short, toUnits, tokenBalance, txUrl, vaultToken } from "./net.js";
 import { connect, lastKind } from "./wallet.js";
-import { getInvoice, incomingTransfers, payDirect } from "./vault.js";
+import { getEscrow, getInvoice, incomingTransfers, payDirect, releaseEscrow } from "./vault.js";
 import { anchorInfo, authenticate, limits, openForm, startDeposit, waitFor } from "./anchor.js";
 import { $, busy, copy, statusOf, toast } from "./ui.js";
 import { ngn, ngnRate } from "./fx.js";
@@ -15,6 +15,7 @@ let inv = null;
 let wallet = null;
 let wAddr = "";
 let token = null; // the invoice's currency
+let escrow = null; // null = normal invoice
 
 function remaining() {
   const r = inv.amount - (inv.paid - inv.refunded);
@@ -42,9 +43,49 @@ async function load() {
     $("#i-pending").classList.remove("hide");
     $("#i-pending").textContent = "This invoice was cancelled. Don't send money to it.";
   }
+  escrow = await getEscrow(vaultId, id) ?? null;
+  renderEscrow();
   if (!$("#p-amount").value || $("#p-amount").dataset.auto === "1") {
     $("#p-amount").value = fromUnits(remaining()).replace(/,/g, "");
     $("#p-amount").dataset.auto = "1";
+  }
+}
+
+// "Hold until approved": the payment stays locked in the freelancer's vault
+// until the payer releases it (or the hold period ends).
+let escrowKey = "";
+function renderEscrow() {
+  const box = $("#escrow-box");
+  const isPayer0 = !!(wallet && escrow && escrow.payer === wallet.address);
+  const key = escrow ? `${escrow.held}|${escrow.released}|${escrow.payer}|${isPayer0}` : "none";
+  if (key === escrowKey) return; // don't redraw (and drop a button press) on every poll
+  escrowKey = key;
+  $("#paid-msg").textContent = escrow && !escrow.released && escrow.held > 0n
+    ? "Your payment is held in escrow until it's released (see above)."
+    : "You're all done. The payment is recorded on Stellar, and you can close this page.";
+  if (!escrow) { box.classList.add("hide"); $("#opt2").classList.remove("hide"); return; }
+  // Held invoices are paid on this page only, so the contract knows who paid.
+  $("#opt2").classList.toggle("hide", !escrow.released);
+  const when = escrow.releaseAt ? new Date(escrow.releaseAt * 1000).toUTCString().slice(5, 22) + " UTC" : "";
+  const isPayer = wallet && escrow.payer === wallet.address;
+  box.classList.remove("hide");
+  if (escrow.released) {
+    box.innerHTML = `<span class="label"><span class="dot"></span>Escrow · released</span><p class="muted" style="margin:8px 0 0">The payment was released to the freelancer.</p>`;
+  } else if (escrow.held > 0n) {
+    box.innerHTML = `<span class="label"><span class="dot warn"></span>Escrow · money held</span>
+      <h3 style="margin:10px 0 6px">${fromUnits(escrow.held)} ${token?.code || ""} is locked in the freelancer's vault</h3>
+      <p class="muted" style="margin:0 0 14px">They can see it's there but can't withdraw it until ${isPayer ? "you release it" : "the client releases it"}. If nobody does, it releases automatically on <span class="mono">${when}</span>. If something goes wrong, the freelancer can refund it, only to the wallet that paid.</p>
+      ${isPayer ? `<button id="esc-release" class="btn">Work received · Release payment</button>` : ""}`;
+    $("#esc-release")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      const r = await releaseEscrow(wallet, vaultId, id);
+      toast("Released. The freelancer has been paid.");
+      $("#i-pending").classList.remove("hide");
+      $("#i-pending").innerHTML = `Payment released. <a href="${txUrl(r.hash)}" target="_blank" rel="noopener">View on Stellar ↗</a>`;
+      await load();
+    }));
+  } else {
+    box.innerHTML = `<span class="label"><span class="dot warn"></span>Escrow · protected payment</span>
+      <p class="muted" style="margin:8px 0 0">Your payment will be <strong>held</strong> in the freelancer's vault, not sent to them, until you tap <strong>Release</strong> once the work is delivered (or automatically ${escrow.holdDays} days after you pay). Pay with Option 1 on this page.</p>`;
   }
 }
 
@@ -72,6 +113,7 @@ async function useWallet(kind) {
   $("#w-none").classList.add("hide");
   $("#w-on").classList.remove("hide");
   $("#w-who").textContent = `${kind === "test" ? "Test wallet" : "Varial"} · ${short(wallet.address, 4)}`;
+  renderEscrow();
   await refreshBalance();
 }
 
@@ -210,6 +252,8 @@ $("#copy-addr").onclick = () => copy(wAddr, "Address copied");
   document.querySelectorAll(".tok").forEach((el) => (el.textContent = token.code));
   $("#p-faucet").textContent = token.faucet === "issuer" ? "Get 500 test dollars" : `Add test ${token.code} (anchor)`;
   $("#receipt-link").href = `/receipt.html?v=${vaultId}&i=${id}`;
+  escrowKey = "";
+  renderEscrow();
   wAddr = invoiceAddress(vaultId, id);
   $("#w-addr").textContent = wAddr;
   $("#i-vault").textContent = short(vaultId, 6);

@@ -183,6 +183,12 @@ details summary::marker { color: var(--muted); }
 #how .card p { margin: 0; font-size: 14.5px; }
 @media (max-width: 860px) { .three { grid-template-columns: 1fr; } .nav-right .btn.ghost { display: none; } }
 
+/* checkbox row */
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--muted); margin: 0 0 16px; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.check strong { color: var(--ink); font-weight: 550; }
+.status.Held { background: rgba(240, 184, 90, 0.12); color: var(--warn); }
+
 /* judge mode */
 .jlist { list-style: none; margin: 14px 0 0; padding: 0; }
 .jlist li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; align-items: start; }

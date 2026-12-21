@@ -77,6 +77,12 @@ const ERRORS = {
   7: "Not enough funds in the vault.",
   8: "Invoice id 0 is reserved.",
   9: "That key isn't allowed to create invoices on this vault.",
+  10: "This invoice is held in escrow, so it can only be paid on its pay page.",
+  11: "Only the wallet that paid this held invoice can do that.",
+  12: "This payment was already released.",
+  13: "There's no held payment on this invoice yet.",
+  14: "Part of the vault's money is held in escrow for clients. You can cash out the rest.",
+  15: "Hold time must be between 1 and 90 days.",
 };
 export function friendlyError(e) {
   const msg = String(e?.message || e);

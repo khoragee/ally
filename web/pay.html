@@ -68,8 +68,8 @@
           </div>
         </div>
 
-        <div class="card">
-          <span class="label">Option 2 · Any wallet</span>
+        <div class="card" id="opt2">
+          <span class="label">Option 2 · Your own Stellar wallet</span>
           <h3 style="margin-top:10px">Send to this invoice's address</h3>
           <canvas id="qr" class="qr"></canvas>
           <div id="w-addr" class="addr"></div>
@@ -78,10 +78,12 @@
         </div>
       </div>
 
+      <div id="escrow-box" class="card hide" style="margin-bottom:16px;border-color:rgba(240,184,90,.35)"></div>
+
       <div id="paid-banner" class="card hide" style="text-align:center;padding:40px">
         <span class="label"><span class="dot"></span>Paid in full</span>
         <h2 style="margin-top:12px">Thank you. This invoice is paid.</h2>
-        <p class="muted" style="margin:0 auto 20px">You're all done. The payment is recorded on Stellar, and you can close this page.</p>
+        <p id="paid-msg" class="muted" style="margin:0 auto 20px">You're all done. The payment is recorded on Stellar, and you can close this page.</p>
         <a id="receipt-link" class="btn" target="_blank" rel="noopener">View receipt</a>
         <div class="card" style="margin:28px auto 0;max-width:460px;text-align:left">
           <span class="label">Your turn</span>

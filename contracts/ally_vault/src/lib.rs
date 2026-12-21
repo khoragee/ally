@@ -37,6 +37,15 @@ pub enum Error {
     InsufficientBalance = 7,
     ReservedId = 8,
     NotIssuer = 9,
+    /// Held (escrow) invoices are paid on the pay page only, so the payer is known.
+    PayOnPayPage = 10,
+    /// Only the wallet that paid a held invoice can pay more or release it early.
+    NotPayer = 11,
+    AlreadyReleased = 12,
+    NothingHeld = 13,
+    /// The vault holds the money, but part of it is held in escrow for clients.
+    FundsHeld = 14,
+    InvalidHoldDays = 15,
 }
 
 #[contracttype]
@@ -56,6 +65,20 @@ pub struct Invoice {
     pub status: Status,
     pub label: String,
     pub created_at: u64,
+}
+
+/// Escrow state of a "hold until approved" invoice.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Escrow {
+    /// The wallet that paid (set on the first payment).
+    pub payer: Option<Address>,
+    pub hold_days: u32,
+    /// After this time anyone can release (0 = not paid yet).
+    pub release_at: u64,
+    /// Money currently held for this invoice.
+    pub held: i128,
+    pub released: bool,
 }
 
 #[contracttype]
@@ -83,6 +106,8 @@ enum DataKey {
     Invoice(u64),
     Seen(BytesN<32>, u32),
     Issuer,
+    Escrow(u64),
+    HeldTotal,
 }
 
 // ---------- events ----------
@@ -120,6 +145,15 @@ pub struct Refunded {
 }
 
 #[contractevent]
+pub struct EscrowReleased {
+    #[topic]
+    pub id: u64,
+    pub amount: i128,
+    /// true = the payer approved; false = the hold period ended.
+    pub by_payer: bool,
+}
+
+#[contractevent]
 pub struct PayoutSent {
     #[topic]
     pub to: Address,
@@ -152,6 +186,60 @@ impl AllyVault {
         new_invoice(&env, amount, label)
     }
 
+    /// Create a "hold until approved" invoice. Payments to it are held in the
+    /// vault until the payer releases them, or `hold_days` after the first
+    /// payment. Until then the owner can only refund them to the payer.
+    pub fn create_held_invoice(env: Env, amount: i128, label: String, hold_days: u32) -> u64 {
+        Self::owner(env.clone()).require_auth();
+        if hold_days == 0 || hold_days > 90 {
+            panic_with_error!(&env, Error::InvalidHoldDays);
+        }
+        let id = new_invoice(&env, amount, label);
+        write_escrow(
+            &env,
+            id,
+            &Escrow {
+                payer: None,
+                hold_days,
+                release_at: 0,
+                held: 0,
+                released: false,
+            },
+        );
+        id
+    }
+
+    /// Release a held invoice's money to the vault owner. The payer can do it
+    /// any time; after the hold period anyone can.
+    pub fn release(env: Env, id: u64) {
+        let mut e = match read_escrow(&env, id) {
+            Some(e) => e,
+            None => panic_with_error!(&env, Error::NothingHeld),
+        };
+        if e.released {
+            panic_with_error!(&env, Error::AlreadyReleased);
+        }
+        let payer = match e.payer.clone() {
+            Some(p) => p,
+            None => panic_with_error!(&env, Error::NothingHeld),
+        };
+        let by_payer = env.ledger().timestamp() < e.release_at;
+        if by_payer {
+            payer.require_auth();
+        }
+        add_held(&env, -e.held);
+        let amount = e.held;
+        e.held = 0;
+        e.released = true;
+        write_escrow(&env, id, &e);
+        EscrowReleased {
+            id,
+            amount,
+            by_payer,
+        }
+        .publish(&env);
+    }
+
     /// Create an invoice as the vault's issuer: a key the owner allowed to
     /// create invoices only (e.g. the Ally Telegram bot). It can't move money.
     pub fn issue_invoice(env: Env, issuer: Address, amount: i128, label: String) -> u64 {
@@ -178,7 +266,6 @@ impl AllyVault {
         env.storage().instance().get(&DataKey::Issuer)
     }
 
-
     pub fn cancel_invoice(env: Env, id: u64) {
         Self::owner(env.clone()).require_auth();
         let mut inv = read_invoice(&env, id);
@@ -195,10 +282,30 @@ impl AllyVault {
             panic_with_error!(&env, Error::InvalidAmount);
         }
         let mut inv = read_invoice(&env, id);
+        if let Some(mut e) = read_escrow(&env, id).filter(|e| !e.released && e.held > 0) {
+            // Held money can only go back to the wallet that paid it.
+            if amount > e.held {
+                panic_with_error!(&env, Error::RefundExceedsRefundable);
+            }
+            if e.payer.as_ref() != Some(&to) {
+                panic_with_error!(&env, Error::NotPayer);
+            }
+            e.held -= amount;
+            add_held(&env, -amount);
+            write_escrow(&env, id, &e);
+            send(&env, &MuxedAddress::from(&to), amount, true);
+            inv.refunded += amount;
+            if inv.status == Status::Paid && inv.paid - inv.refunded < inv.amount {
+                inv.status = Status::Open;
+            }
+            write_invoice(&env, id, &inv);
+            Refunded { id, to, amount }.publish(&env);
+            return;
+        }
         if amount > refundable(&inv) {
             panic_with_error!(&env, Error::RefundExceedsRefundable);
         }
-        send(&env, &MuxedAddress::from(&to), amount);
+        send(&env, &MuxedAddress::from(&to), amount, false);
         inv.refunded += amount;
         write_invoice(&env, id, &inv);
         Refunded { id, to, amount }.publish(&env);
@@ -211,7 +318,7 @@ impl AllyVault {
         if amount <= 0 {
             panic_with_error!(&env, Error::InvalidAmount);
         }
-        send(&env, &to, amount);
+        send(&env, &to, amount, false);
         PayoutSent {
             to: to.address(),
             to_muxed_id: to.id(),
@@ -222,7 +329,9 @@ impl AllyVault {
 
     pub fn set_reconciler(env: Env, reconciler: Address) {
         Self::owner(env.clone()).require_auth();
-        env.storage().instance().set(&DataKey::Reconciler, &reconciler);
+        env.storage()
+            .instance()
+            .set(&DataKey::Reconciler, &reconciler);
     }
 
     /// Both the current and the new owner must sign.
@@ -247,6 +356,19 @@ impl AllyVault {
         }
         let tok = token::Client::new(&env, &Self::token(env.clone()));
         tok.transfer(&from, &env.current_contract_address(), &amount);
+        if let Some(mut e) = read_escrow(&env, id).filter(|e| !e.released) {
+            match &e.payer {
+                Some(p) if *p != from => panic_with_error!(&env, Error::NotPayer),
+                _ => {}
+            }
+            if e.payer.is_none() {
+                e.payer = Some(from.clone());
+                e.release_at = env.ledger().timestamp() + u64::from(e.hold_days) * 86_400;
+            }
+            e.held += amount;
+            add_held(&env, amount);
+            write_escrow(&env, id, &e);
+        }
         credit(&env, id, inv, amount, true);
     }
 
@@ -269,6 +391,9 @@ impl AllyVault {
             panic_with_error!(&env, Error::AlreadyRecorded);
         }
         let inv = read_invoice(&env, id);
+        if read_escrow(&env, id).is_some_and(|e| !e.released) {
+            panic_with_error!(&env, Error::PayOnPayPage);
+        }
         let t = Self::totals(env.clone());
         if amount > t.unallocated {
             panic_with_error!(&env, Error::CreditExceedsReceived);
@@ -288,8 +413,22 @@ impl AllyVault {
         refundable(&read_invoice(&env, id))
     }
 
+    pub fn escrow(env: Env, id: u64) -> Option<Escrow> {
+        read_escrow(&env, id)
+    }
+
+    /// Total money held in escrow across all invoices.
+    pub fn held(env: Env) -> i128 {
+        env.storage()
+            .instance()
+            .get(&DataKey::HeldTotal)
+            .unwrap_or(0)
+    }
+
     pub fn is_recorded(env: Env, tx_hash: BytesN<32>, event_index: u32) -> bool {
-        env.storage().persistent().has(&DataKey::Seen(tx_hash, event_index))
+        env.storage()
+            .persistent()
+            .has(&DataKey::Seen(tx_hash, event_index))
     }
 
     pub fn next_id(env: Env) -> u64 {
@@ -351,7 +490,11 @@ fn bump_instance(env: &Env) {
 }
 
 fn refundable(inv: &Invoice) -> i128 {
-    let kept = if inv.status == Status::Cancelled { 0 } else { inv.amount };
+    let kept = if inv.status == Status::Cancelled {
+        0
+    } else {
+        inv.amount
+    };
     let r = inv.paid - inv.refunded - kept;
     if r > 0 {
         r
@@ -379,12 +522,23 @@ fn credit(env: &Env, id: u64, mut inv: Invoice, amount: i128, direct: bool) {
     .publish(env);
 }
 
-fn send(env: &Env, to: &MuxedAddress, amount: i128) {
+/// `from_held`: true only for refunding held money to its payer. Every other
+/// send must leave the escrow-held money in the vault.
+fn send(env: &Env, to: &MuxedAddress, amount: i128, from_held: bool) {
     let tok_addr: Address = env.storage().instance().get(&DataKey::Token).unwrap();
     let tok = token::Client::new(env, &tok_addr);
     let me = env.current_contract_address();
-    if tok.balance(&me) < amount {
+    let balance = tok.balance(&me);
+    if balance < amount {
         panic_with_error!(env, Error::InsufficientBalance);
+    }
+    let held: i128 = env
+        .storage()
+        .instance()
+        .get(&DataKey::HeldTotal)
+        .unwrap_or(0);
+    if !from_held && balance - held < amount {
+        panic_with_error!(env, Error::FundsHeld);
     }
     tok.transfer(&me, to, &amount);
     let s = env.storage().instance();
@@ -415,4 +569,28 @@ fn new_invoice(env: &Env, amount: i128, label: String) -> u64 {
     bump_instance(env);
     InvoiceCreated { id, amount, label }.publish(env);
     id
+}
+
+fn read_escrow(env: &Env, id: u64) -> Option<Escrow> {
+    let key = DataKey::Escrow(id);
+    let p = env.storage().persistent();
+    let e: Option<Escrow> = p.get(&key);
+    if e.is_some() {
+        p.extend_ttl(&key, LEDGERS_15_DAYS, LEDGERS_30_DAYS);
+    }
+    e
+}
+
+fn write_escrow(env: &Env, id: u64, e: &Escrow) {
+    let key = DataKey::Escrow(id);
+    let p = env.storage().persistent();
+    p.set(&key, e);
+    p.extend_ttl(&key, LEDGERS_15_DAYS, LEDGERS_30_DAYS);
+}
+
+fn add_held(env: &Env, delta: i128) {
+    let s = env.storage().instance();
+    let h: i128 = s.get(&DataKey::HeldTotal).unwrap_or(0);
+    s.set(&DataKey::HeldTotal, &(h + delta));
+    bump_instance(env);
 }
