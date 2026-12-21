@@ -136,7 +136,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Real users
 
-Ten people in Agbor/Delta paid real testnet invoices on their own phones (Dec 18–21), each with its own invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
+Ten people paid real testnet invoices on their own phones (Dec 18–21), each with its own invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
 
 | Tester | Invoice | What happened |
 |---|---|---|
