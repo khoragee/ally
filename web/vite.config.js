@@ -11,6 +11,7 @@ export default defineConfig({
         main: resolve(import.meta.dirname, "index.html"),
         pay: resolve(import.meta.dirname, "pay.html"),
         receipt: resolve(import.meta.dirname, "receipt.html"),
+        judge: resolve(import.meta.dirname, "judge.html"),
       },
     },
   },

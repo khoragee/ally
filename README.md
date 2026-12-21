@@ -12,6 +12,8 @@ Built for **Stellar Hacks: Full Orbit** (Dec 2026) on the **Bell upgrade (Protoc
 muxed contract addresses ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)):
 a contract address plus a 64-bit id, written `W...`.
 
+> **Judges:** [useallya.vercel.app/judge.html](https://useallya.vercel.app/judge.html) runs a whole invoice on testnet in one click (vault, payment to the invoice's W-address, automatic matching, one-tap payment), then six cheating attempts the contract refuses. Every step links to its transaction.
+
 ## Who it is for
 
 Freelancers and small agencies in Nigeria (and anywhere else) billing foreign clients in USDC.

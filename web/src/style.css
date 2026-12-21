@@ -182,3 +182,13 @@ details summary::marker { color: var(--muted); }
 #how h3 { font-size: 17px; font-weight: 550; letter-spacing: -0.01em; margin: 10px 0 6px; }
 #how .card p { margin: 0; font-size: 14.5px; }
 @media (max-width: 860px) { .three { grid-template-columns: 1fr; } .nav-right .btn.ghost { display: none; } }
+
+/* judge mode */
+.jlist { list-style: none; margin: 14px 0 0; padding: 0; }
+.jlist li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; align-items: start; }
+.jlist li:last-child { border-bottom: 0; }
+.j-ic { font-family: var(--mono); color: var(--muted); }
+.jlist li.ok .j-ic { color: var(--good); }
+.jlist li.refused .j-ic, .jlist li.fail .j-ic { color: var(--bad); }
+.j-why { font-size: 12.5px; color: var(--bad); }
+.jlist li.refused .j-why { color: var(--warn); }

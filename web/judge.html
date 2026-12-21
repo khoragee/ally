@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Judge mode · Ally</title>
+  <link rel="icon" href="/favicon.svg" />
+</head>
+<body>
+  <nav class="top">
+    <a class="logo" href="/"><span class="logo-mark"></span>Ally</a>
+    <div class="nav-right"><span class="label"><span class="dot warn"></span>Testnet</span><a class="btn ghost small" href="/">Open the app</a></div>
+  </nav>
+  <main style="max-width:860px">
+    <span class="label"><span class="dot"></span>Judge mode</span>
+    <h1 style="margin:16px 0 14px;font-size:clamp(34px,5vw,52px)">The whole of Ally, <em>in one click.</em></h1>
+    <p class="muted">This runs a full invoice on Stellar testnet with fresh test wallets: a freelancer's vault, a client paying to the invoice's own <span class="mono">W…</span> address, automatic matching, a one-tap payment, and then <strong>six attempts to cheat that the contract refuses</strong>. Every step links to its transaction. It takes about two minutes, uses only test money, and needs nothing installed.</p>
+    <div class="btn-row" style="margin:22px 0 30px">
+      <button id="run" class="btn">Run the demo</button>
+      <span id="timer" class="mono muted" style="align-self:center"></span>
+    </div>
+
+    <div class="card">
+      <span class="label">Part 1 · Getting paid</span>
+      <ol id="flow" class="jlist"><li class="muted" style="display:block">7 steps: wallets → vault → invoice → test dollars → pay to the W-address → automatic match → one-tap payment.</li></ol>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <span class="label">Part 2 · Try to cheat (each one is refused by the contract)</span>
+      <ol id="cheat" class="jlist"><li class="muted" style="display:block">Count a payment twice · fake a payment · a stranger records or withdraws · pay a cancelled invoice · the Telegram bot moves money.</li></ol>
+    </div>
+    <div id="done" class="card hide" style="margin-top:16px">
+      <span class="label"><span class="dot"></span>Done</span>
+      <h3 style="margin:10px 0 8px">Everything above happened on Stellar testnet.</h3>
+      <p class="muted" id="done-links" style="margin:0"></p>
+    </div>
+    <p class="muted" style="font-size:13px;margin-top:22px">What's real: the contract, the payments, the matching and every refusal are real testnet transactions and simulations. The test dollars (TUSD) are a testnet token; bank cash-out is shown in the app with Stellar's test anchor.</p>
+  </main>
+  <div id="toast"></div>
+  <script type="module" src="/src/judge.js"></script>
+</body>
+</html>
