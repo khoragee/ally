@@ -175,3 +175,10 @@ details summary::marker { color: var(--muted); }
   .card { box-shadow: none; border: 0; }
   a { text-decoration: none; }
 }
+
+/* landing: who it's for / features */
+#how { padding: 24px 0 40px; }
+.three { grid-template-columns: repeat(3, 1fr); }
+#how h3 { font-size: 17px; font-weight: 550; letter-spacing: -0.01em; margin: 10px 0 6px; }
+#how .card p { margin: 0; font-size: 14.5px; }
+@media (max-width: 860px) { .three { grid-template-columns: 1fr; } .nav-right .btn.ghost { display: none; } }

@@ -21,6 +21,7 @@ let syncing = false;
 const views = ["v-start", "v-novault", "v-dash"];
 function show(id) {
   for (const v of views) $(`#${v}`).classList.toggle("hide", v !== id);
+  $("#how").classList.toggle("hide", id !== "v-start");
 }
 
 const payLink = (id) => `${location.origin}/pay.html?v=${vault.id}&i=${id}`;
