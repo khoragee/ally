@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Small mainnet pilot for Ally, run from the repo root in Codespaces.
+# Real money: keep only a few dollars on the pilot key.
+#
+#   ./scripts/mainnet-pilot.sh key                 make the pilot key, print its address (fund it with ~10 XLM)
+#   ./scripts/mainnet-pilot.sh deploy              upload the contract and create a USDC vault on mainnet
+#   ./scripts/mainnet-pilot.sh invoice 1 "Logo"    create an invoice, print its W-address to pay
+#   ./scripts/mainnet-pilot.sh reconcile           match W-address payments to invoices
+#   ./scripts/mainnet-pilot.sh status [id]         vault totals (and one invoice)
+#   ./scripts/mainnet-pilot.sh payout G... 1       send USDC from the vault to a wallet
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+NET=mainnet
+RPC="${STELLAR_RPC_URL:-https://mainnet.sorobanrpc.com}"
+PASS="Public Global Stellar Network ; September 2015"
+KEY=ally-main
+USDC=CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75   # Circle USDC on Stellar mainnet
+OUT=deployments/mainnet.json
+LOG=deployments/mainnet-log.txt
+mkdir -p deployments
+
+units() { node -e 'const [w,f=""]=process.argv[1].split(".");console.log((BigInt(w)*10000000n+BigInt((f+"0000000").slice(0,7))).toString())' "$1"; }
+vault() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).vault)' "$OUT"; }
+run() { echo "\$ $*" >>"$LOG"; "$@" 2>&1 | tee -a "$LOG"; }
+
+case "${1:-}" in
+  key)
+    stellar network add "$NET" --rpc-url "$RPC" --network-passphrase "$PASS" 2>/dev/null || true
+    stellar keys ls 2>/dev/null | grep -qx "$KEY" || stellar keys generate "$KEY" --network "$NET"
+    echo
+    echo "Pilot key: $(stellar keys address $KEY)"
+    echo "Send about 10 XLM to it (from an exchange or your wallet), then run: $0 deploy"
+    ;;
+  deploy)
+    ME=$(stellar keys address $KEY)
+    stellar contract build --package ally-vault
+    HASH=$(run stellar contract upload --wasm target/wasm32v1-none/release/ally_vault.wasm --source $KEY --network $NET | tail -1)
+    echo "code hash: $HASH"
+    ID=$(run stellar contract deploy --wasm-hash "$HASH" --source $KEY --network $NET -- \
+      --owner "$ME" --reconciler "$ME" --token "$USDC" | tail -1)
+    printf '{\n  "network": "mainnet",\n  "vault": "%s",\n  "token": "%s",\n  "wasmHash": "%s",\n  "owner": "%s"\n}\n' "$ID" "$USDC" "$HASH" "$ME" >"$OUT"
+    echo
+    echo "Mainnet vault: $ID"
+    echo "https://stellar.expert/explorer/public/contract/$ID"
+    ;;
+  invoice)
+    AMT=$(units "${2:?amount}"); LABEL="${3:?label}"
+    V=$(vault)
+    ID=$(run stellar contract invoke --id "$V" --source $KEY --network $NET -- create_invoice --amount "$AMT" --label "$LABEL" | tail -1 | tr -d '"')
+    W=$(node --input-type=module -e "import { invoiceAddress } from './app/src/waddr.js'; console.log(invoiceAddress(process.argv[1], BigInt(process.argv[2])))" "$V" "$ID")
+    echo
+    echo "Invoice #$ID · $LABEL · $2 USDC"
+    echo "Pay it by sending $2 USDC to this address (Varial supports W-addresses):"
+    echo "$W"
+    ;;
+  reconcile)
+    STELLAR_NETWORK=mainnet STELLAR_RPC_URL="$RPC" VAULT_CONTRACT_ID="$(vault)" TOKEN_CONTRACT_ID="$USDC" \
+      RECONCILER_SECRET="$(stellar keys show $KEY)" node app/src/reconciler.js 2>&1 | tee -a "$LOG"
+    ;;
+  status)
+    V=$(vault)
+    stellar contract invoke --id "$V" --source $KEY --network $NET --send=no -- totals
+    [ -n "${2:-}" ] && stellar contract invoke --id "$V" --source $KEY --network $NET --send=no -- get_invoice --id "$2"
+    ;;
+  payout)
+    TO="${2:?G address}"; AMT=$(units "${3:?amount}")
+    run stellar contract invoke --id "$(vault)" --source $KEY --network $NET -- payout --to "$TO" --amount "$AMT"
+    ;;
+  *)
+    sed -n '2,11p' "$0"; exit 1 ;;
+esac
