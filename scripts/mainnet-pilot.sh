@@ -25,6 +25,30 @@ units() { node -e 'const [w,f=""]=process.argv[1].split(".");console.log((BigInt
 vault() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).vault)' "$OUT"; }
 run() { echo "\$ $*" >>"$LOG"; "$@" 2>&1 | tee -a "$LOG"; }
 
+# XLM balance of an account (Horizon).
+xlm() { node -e 'fetch("https://horizon.stellar.org/accounts/"+process.argv[1]).then(r=>r.json()).then(j=>console.log((j.balances||[]).find(b=>b.asset_type==="native")?.balance??"0"))' "$1"; }
+
+# Show what a step will cost and ask before spending. Args: a command that accepts --build-only.
+confirm_cost() {
+  local what="$1"; shift
+  local fee=""
+  if XDR=$("$@" --build-only 2>/dev/null | tail -1) && SIM=$(echo "$XDR" | stellar tx simulate --network $NET 2>/dev/null | tail -1); then
+    fee=$(node -e '
+      const { TransactionBuilder } = require("./app/node_modules/@stellar/stellar-sdk");
+      const tx = TransactionBuilder.fromXDR(process.argv[1], process.argv[2]);
+      console.log((Number(tx.fee) / 1e7).toFixed(4));' "$SIM" "$PASS" 2>/dev/null || true)
+  fi
+  echo
+  if [ -n "$fee" ]; then
+    echo "$what will cost about $fee XLM (network fee + storage rent, not refundable)."
+  else
+    echo "Couldn't estimate the cost of: $what. It's usually a few XLM at most."
+  fi
+  echo "Pilot key balance: $(xlm "$(stellar keys address $KEY)") XLM"
+  read -r -p "Go ahead? Type yes: " ok
+  [ "$ok" = "yes" ] || { echo "Stopped. Nothing was spent."; exit 1; }
+}
+
 case "${1:-}" in
   key)
     stellar network add "$NET" --rpc-url "$RPC" --network-passphrase "$PASS" 2>/dev/null || true
@@ -36,8 +60,12 @@ case "${1:-}" in
   deploy)
     ME=$(stellar keys address $KEY)
     stellar contract build --package ally-vault
-    HASH=$(run stellar contract upload --wasm target/wasm32v1-none/release/ally_vault.wasm --source $KEY --network $NET | tail -1)
+    WASM=target/wasm32v1-none/release/ally_vault.wasm
+    confirm_cost "Uploading the contract code" stellar contract upload --wasm $WASM --source $KEY --network $NET
+    HASH=$(run stellar contract upload --wasm $WASM --source $KEY --network $NET | tail -1)
     echo "code hash: $HASH"
+    confirm_cost "Creating the vault" stellar contract deploy --wasm-hash "$HASH" --source $KEY --network $NET -- \
+      --owner "$ME" --reconciler "$ME" --token "$USDC"
     ID=$(run stellar contract deploy --wasm-hash "$HASH" --source $KEY --network $NET -- \
       --owner "$ME" --reconciler "$ME" --token "$USDC" | tail -1)
     printf '{\n  "network": "mainnet",\n  "vault": "%s",\n  "token": "%s",\n  "wasmHash": "%s",\n  "owner": "%s"\n}\n' "$ID" "$USDC" "$HASH" "$ME" >"$OUT"
