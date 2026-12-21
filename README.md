@@ -60,7 +60,7 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Invoices from Telegram (`/invoice 10 Logo design`) | Done. **Verified live on testnet (Dec 18):** approved once, then `/invoice 10 church design` created invoice #1 with a pay link. The owner approves a per-chat bot key once (`set_issuer`); that key can only call `issue_invoice`, never move money. Needs vaults created with the Dec 18 contract code. |
 | Pay with XLM (path payments) | Done. **Verified live on testnet (Dec 18):** XLM → 10 TUSD swap, then the invoice was paid in full. The pay page quotes XLM → invoice currency on Stellar's built-in exchange (Horizon `/paths/strict-receive`), swaps with max 2% slippage, then pays. On testnet the TUSD issuer keeps a standing offer so a market always exists. |
 | Naira price + receipts | Done. **Verified live on testnet (Dec 18):** receipt for invoice #1 shows ≈ ₦13,863 and the payment with its transaction link. ₦ equivalents use a live USD→NGN rate (open.er-api.com, display only). `receipt.html` shows the invoice and every payment with its Stellar transaction; "Save as PDF" prints it. |
-| Escrow: "hold until approved" | Built Dec 21, **not yet verified live**. Asked for by a tester ("secure the payment"). See *Escrow* below. Needs vaults created with the Dec 21 contract code. |
+| Escrow: "hold until approved" | Done. **Verified live on testnet (Dec 21)**, in the app and in judge mode. Asked for by a tester ("secure the payment"). See *Escrow* below. Needs vaults created with the Dec 21 contract code. |
 | Passkey wallet | Not built yet. |
 | Yield on idle funds (Blend) | Not built yet. |
 
@@ -133,6 +133,24 @@ Filled in by `npm run demo` (`deployments/testnet.json`).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Real users
+
+Ten people in Agbor/Delta paid real testnet invoices on their own phones (Dec 18–21), each with its own invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
+
+| Tester | Invoice | What happened |
+|---|---|---|
+| Winner | [#11 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=11) | *"Yes I will use it because it is easy to operate, payment is fast and easy to make."* Saved the receipt as a PDF. |
+| Beckham | [#3 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=3) | Paid and sent back a screenshot of his receipt (≈ ₦6,932). |
+| Andrew | [#5 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=5) | Got stuck on which button came next ("I go click use a test wallet Abi?", "Na here e end Abi?"). |
+| Daniel | – | Tested and agreed to be listed. |
+| Anthony | – | Tested and agreed to be listed. |
+
+What we changed because of them:
+
+- **Numbered steps on the pay page** ("1 · Get 500 test dollars", "2 · Pay now") and a clear "You're all done" screen, after Andrew's questions.
+- **An intro on the pay page, navigation, and a "who it's for" landing section**, after a tester said he "didn't really get what the app is for".
+- **Escrow ("hold until approved")**, after a tester asked for a way to "secure the payment".
 
 ## Escrow ("hold until approved")
 
