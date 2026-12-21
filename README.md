@@ -136,15 +136,16 @@ MIT. See [LICENSE](LICENSE).
 
 ## Real users
 
-Ten people paid real testnet invoices on their own phones (Dec 18–21), each with its own invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
+Ten people tested on their own phones (Dec 18–21) and nine paid their invoice in full, each invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
 
 | Tester | Invoice | What happened |
 |---|---|---|
 | Winner | [#11 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=11) | *"Yes I will use it because it is easy to operate, payment is fast and easy to make."* Saved the receipt as a PDF. |
 | Beckham | [#3 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=3) | Paid and sent back a screenshot of his receipt (≈ ₦6,932). |
 | Andrew | [#5 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=5) | Got stuck on which button came next ("I go click use a test wallet Abi?", "Na here e end Abi?"). |
+| Elvis | [#4 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=4) | Saved his receipt as a PDF and sent it back. |
+| Anthony | [#7 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=7) | Paid for a LinkedIn banner. |
 | Daniel | – | Tested and agreed to be listed. |
-| Anthony | – | Tested and agreed to be listed. |
 
 What we changed because of them:
 
