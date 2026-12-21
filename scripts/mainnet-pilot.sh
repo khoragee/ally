@@ -8,6 +8,7 @@
 #   ./scripts/mainnet-pilot.sh reconcile           match W-address payments to invoices
 #   ./scripts/mainnet-pilot.sh status [id]         vault totals (and one invoice)
 #   ./scripts/mainnet-pilot.sh payout G... 1       send USDC from the vault to a wallet
+#   ./scripts/mainnet-pilot.sh sweep G...          LAST STEP: send all the pilot key's XLM to your wallet (closes the key)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -67,6 +68,13 @@ case "${1:-}" in
     TO="${2:?G address}"; AMT=$(units "${3:?amount}")
     run stellar contract invoke --id "$(vault)" --source $KEY --network $NET -- payout --to "$TO" --amount "$AMT"
     ;;
+  sweep)
+    TO="${2:?your wallet G address (not an exchange: exchanges need a memo)}"
+    echo "This closes the pilot key and sends all its XLM to $TO."
+    echo "After this the key can't manage the vault any more. Pay out all USDC first."
+    read -r -p "Type yes to continue: " ok; [ "$ok" = "yes" ] || exit 1
+    run stellar tx new account-merge --source-account $KEY --account "$TO" --network $NET
+    ;;
   *)
-    sed -n '2,11p' "$0"; exit 1 ;;
+    sed -n '2,12p' "$0"; exit 1 ;;
 esac
