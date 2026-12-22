@@ -64,6 +64,9 @@ async function kitWallet(role, silent) {
     ({ address } = await k.authModal());
   }
   if (!address) throw new Error("No wallet connected.");
+  // A wallet used on mainnet may not exist on testnet yet: friendbot creates it
+  // there with free test XLM (testnet only; mainnet has no friendbot).
+  if (cfg.friendbot) await ensureFunded(address);
   const name = k.selectedModule?.productName || "Wallet";
   storage()?.setItem(WID(role), k.selectedModule?.productId || "");
   return {
