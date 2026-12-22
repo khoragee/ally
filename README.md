@@ -144,7 +144,8 @@ A small pilot with real Circle USDC on Stellar mainnet (Dec 22), using the same 
 | Create a USDC vault: [`CAE6EU…DMJO`](https://stellar.expert/explorer/public/contract/CAE6EU2XYEYRLEKTC2TKA4DJUKIFAKJDXGLPPNKLL7XCPLVN6RESDMJO) | [be87e6f5…](https://stellar.expert/explorer/public/tx/be87e6f5f3daba153435dddfa98dc4fa22e9a5af379ad11625366c52ac96bee9) |
 | Create invoice #1, “Mainnet pilot”, 1 USDC | [2308ff5f…](https://stellar.expert/explorer/public/tx/2308ff5fa9e8ace194948aaaa28b104d47b279dcd66f561f7be9a406b33ce3ff) |
 | Pay 1 USDC **from the Varial wallet straight to the invoice's W-address** `WAE6EU2X…AAHRCU` (no memo) | [70eba3a5…](https://stellar.expert/explorer/public/tx/70eba3a5591ec187250af365b3c984791efd4cbac9b260aebe2b57fc2bb02966) |
-| Ally's reconciler matched it: invoice #1 → **Paid** (1/1) | `record_payment` on the vault |
+| Ally's reconciler matched it: invoice #1 → **Paid** (1/1) | [c6dffab8…](https://stellar.expert/explorer/public/tx/c6dffab8c40d4f59ec876c30dd90b7291f11d1bf03682dd232947f0feedceab4) |
+| Pay the 1 USDC out of the vault to the freelancer's wallet | [b2e8c83c…](https://stellar.expert/explorer/public/tx/b2e8c83ce6eb0f1a8ab9d7fe0a173ef163b5701feb4dc7fd49b2acfd88aba6f5) |
 
 Run it yourself with [`scripts/mainnet-pilot.sh`](scripts/mainnet-pilot.sh) (`key` → `deploy` → `invoice` → `reconcile` → `status` → `payout` → `sweep`). It shows the cost and asks before spending. Uploading the 17 KB contract cost about 20 XLM; everything else cost a fraction of an XLM. The live website stays on testnet.
 
