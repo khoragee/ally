@@ -95,7 +95,7 @@ npm run dev             # http://localhost:5173
 - **Pay page** (`/pay.html?v=<vault>&i=<id>`): what the client sees. Pay in one tap (direct `pay()`), or send to the invoice's W-address from any wallet (QR + copy).
 - `npm run build` outputs a static site in `web/dist` (deploy anywhere, e.g. Vercel with root `web`).
 
-The test-dollar (TUSD) faucet runs in the Ally worker (`bot-worker/`, `POST /faucet`, at most 5 requests per wallet per day), which holds the issuer's signing key as a Cloudflare secret, so the web app ships no signing key. An earlier version kept a testnet-only faucet key in `web/src/testnet.json` (still visible in git history). `app/scripts/rotate-faucet-key.mjs` retires it: it makes the worker's key the issuer's signer and sets the old key's weight to 0. Status: not run yet; this line will link the transaction once it has.
+The test-dollar (TUSD) faucet runs in the Ally worker (`bot-worker/`, `POST /faucet`, at most 5 requests per wallet per day), which holds the issuer's signing key as a Cloudflare secret, so the web app ships no signing key. An earlier version kept a testnet-only faucet key in `web/src/testnet.json` (still visible in git history). `app/scripts/rotate-faucet-key.mjs` retired it on Dec 22: the worker's key became the issuer's signer and the old key's weight was set to 0, so it can no longer sign ([tx 945e1522…](https://stellar.expert/explorer/testnet/tx/945e152242c310f14e9a3486ffad8bf02a95a294d52e1caec7895bb9b4271a96)).
 
 ### Telegram alerts
 
