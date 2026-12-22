@@ -181,7 +181,7 @@ details summary::marker { color: var(--muted); }
 .three { grid-template-columns: repeat(3, 1fr); }
 #how h3 { font-size: 17px; font-weight: 550; letter-spacing: -0.01em; margin: 10px 0 6px; }
 #how .card p { margin: 0; font-size: 14.5px; }
-@media (max-width: 860px) { .three { grid-template-columns: 1fr; } .nav-right .btn.ghost { display: none; } }
+@media (max-width: 860px) { .three { grid-template-columns: 1fr; } }
 
 /* checkbox row */
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--muted); margin: 0 0 16px; cursor: pointer; }
@@ -215,3 +215,29 @@ details summary::marker { color: var(--muted); }
 /* the hero glow bleeds past the edge on phones; never scroll sideways */
 html, body { overflow-x: clip; }
 #how .card > h3:first-child { margin-top: 0; }
+
+/* ---------- phones ---------- */
+.currency { grid-template-columns: 1fr 1fr; }
+/* grid children may shrink below their content (wide tables scroll inside .table-wrap) */
+.grid > * { min-width: 0; }
+.nav-links a, .pill { white-space: nowrap; }
+@media (max-width: 640px) {
+  nav.top { flex-wrap: wrap; row-gap: 10px; padding: 10px 16px; }
+  .nav-right { gap: 8px; }
+  .nav-right .label { font-size: 0; gap: 0; }            /* keep the testnet dot, drop the word */
+  .nav-right .label .dot { margin: 0; }
+  #signout { padding: 6px 10px; font-size: 12.5px; }
+  .pill { font-size: 11px; padding: 4px 8px; }
+  .nav-links { order: 3; width: 100%; margin: 0; gap: 18px; overflow-x: auto; font-size: 13.5px; padding-bottom: 2px; }
+  .nav-links a:nth-child(1), .nav-links a:nth-child(4) { display: inline; }
+  .currency { grid-template-columns: 1fr; }
+  main { padding: 24px 16px 72px; }
+  .card { padding: 18px; }
+  .stats .stat-value { font-size: 24px; }
+}
+@media (max-width: 640px) {
+  .table-wrap table { min-width: 620px; }      /* swipe the table sideways instead of squashing it */
+  td .btn-row { flex-wrap: nowrap; }
+  .check input { flex: none; margin: 3px 0 0; width: auto; }
+}
+.check { width: 100%; }
