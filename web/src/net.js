@@ -5,7 +5,6 @@ import {
   Address,
   Asset,
   BASE_FEE,
-  Keypair,
   Operation,
   StrKey,
   TransactionBuilder,
@@ -193,29 +192,20 @@ export async function submitOp(wallet, op) {
 export const invoke = (wallet, contractId, fn, args) =>
   submitOp(wallet, Operation.invokeContractFunction({ contract: contractId, function: fn, args }));
 
-// Test-dollar faucet: adds the TUSD trustline (if missing) and sends `amount`.
-// The issuer key lives in testnet.json on purpose; it only controls a test token.
+// Test-dollar faucet: adds the TUSD trustline (if missing; the wallet signs it),
+// then asks the Ally worker to send test dollars. The issuer's signing key lives
+// only in the worker as a secret, never in this repo.
 export async function faucet(wallet, amount = "500") {
   await ensureFunded(wallet.address);
-  const issuer = Keypair.fromSecret(cfg.token.issuerSecret);
-  const asset = new Asset(cfg.token.code, cfg.token.issuer);
-  let hasLine = true;
-  try {
-    await server.getSACBalance(wallet.address, asset, cfg.passphrase).then((r) => {
-      if (!r.balanceEntry) hasLine = false;
-    });
-  } catch {
-    hasLine = false;
-  }
-  const acct = await server.getAccount(issuer.publicKey());
-  const b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: cfg.passphrase });
-  if (!hasLine) b.addOperation(Operation.changeTrust({ asset, source: wallet.address }));
-  b.addOperation(Operation.payment({ destination: wallet.address, asset, amount: String(amount) }));
-  const tx = b.setTimeout(120).build();
-  tx.sign(issuer);
-  if (hasLine) return sendAndWait(tx);
-  const signedXdr = await wallet.sign(tx.toXDR());
-  return sendAndWait(TransactionBuilder.fromXDR(signedXdr, cfg.passphrase));
+  await ensureTrustline(wallet, cfg.token);
+  const r = await fetch(`${cfg.faucetUrl}/faucet`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ address: wallet.address, amount: Number(amount) }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) throw new Error(j.error || "The test-dollar faucet is busy. Try again in a moment.");
+  return { hash: j.hash };
 }
 
 export async function ensureFunded(address) {

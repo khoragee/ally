@@ -2,11 +2,14 @@
 //
 // - Telegram sends messages to POST /telegram (a webhook), checked with a secret.
 // - Every minute (cron) the worker reads new `payment_credited` events for all
-//   subscribed vaults and messages their owners. It holds no Stellar keys.
+//   subscribed vaults and messages their owners.
+// - POST /faucet and /market: the testnet TUSD faucet, signed with FAUCET_SECRET
+//   (a worker secret), so no signing key is in the public repo.
 // - Storage: Workers KV. "subs" = { vault: [chatId, ...] }; "sent:<eventId>"
 //   marks alerts already sent (kept 2 days) so nothing is ever sent twice.
+import { Keypair } from "@stellar/stellar-base";
 import {
-  accountKey, creditFilters, decodeCredit, decodeInvoice, decodeNative, invoiceCreatedText, invoiceReadTx, issueTx,
+  accountKey, creditFilters, faucetTx, marketTx, parseFaucet, decodeCredit, decodeInvoice, decodeNative, invoiceCreatedText, invoiceReadTx, issueTx,
   issuerKeypair, paidText, parseCommand, parseInvoice, readTx, seqFromEntries, shortVault,
 } from "./core.js";
 
@@ -24,6 +27,16 @@ export default {
       const update = await req.json().catch(() => null);
       if (update) await onUpdate(update, env).catch((e) => console.error("update", e));
       return new Response("ok");
+    }
+    if (url.pathname === "/faucet" || url.pathname === "/market") {
+      if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
+      if (req.method !== "POST") return json(env, { ok: false, error: "POST only" }, 405);
+      try {
+        return url.pathname === "/faucet" ? await onFaucet(req, env) : await onMarket(env);
+      } catch (e) {
+        console.error(url.pathname, e);
+        return json(env, { ok: false, error: String(e.message || e).slice(0, 300) }, 500);
+      }
     }
     if (url.pathname === "/setup") {
       // One-time: point Telegram at this worker. Visit /setup?key=<WEBHOOK_SECRET>.
@@ -116,6 +129,67 @@ async function onUpdate(update, env) {
   }
   if (cmd === "invoice") return onInvoice(env, chat, msg.text);
   return send(env, chat, "Commands: /invoice 10 Logo design, /status, /stop. To add a vault, use \"Get Telegram alerts\" on your dashboard.");
+}
+
+// ---------- testnet faucet ----------
+// The TUSD issuer account is signed for by FAUCET_SECRET, a worker secret, so no
+// signing key lives in the public repo. Limited to 5 requests per address per day.
+const cors = (env) => ({
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+});
+const json = (env, body, status = 200) => Response.json(body, { status, headers: cors(env) });
+
+async function signAndSend(env, build) {
+  const kp = Keypair.fromSecret(env.FAUCET_SECRET);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const seq = seqFromEntries(await rpc(env, "getLedgerEntries", { keys: [accountKey(env.TOKEN_ISSUER)] }));
+    const tx = build(seq);
+    tx.sign(kp);
+    const sent = await rpc(env, "sendTransaction", { transaction: tx.toXDR() });
+    if (sent.status === "TRY_AGAIN_LATER" || (sent.status === "ERROR" && /BadSeq/i.test(sent.errorResultXdr || "") )) {
+      await new Promise((r) => setTimeout(r, 1200));
+      continue;
+    }
+    if (sent.status === "ERROR") throw new Error("Stellar rejected the transaction");
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const t = await rpc(env, "getTransaction", { hash: sent.hash });
+      if (t.status === "SUCCESS") return sent.hash;
+      if (t.status === "FAILED") throw new Error("The transaction failed on Stellar (does the account trust TUSD?)");
+    }
+    return sent.hash;
+  }
+  throw new Error("Busy, try again in a moment");
+}
+
+async function onFaucet(req, env) {
+  if (!env.FAUCET_SECRET) return json(env, { ok: false, error: "Faucet is not configured" }, 503);
+  const p = parseFaucet(await req.json().catch(() => ({})));
+  if (p.error) return json(env, { ok: false, error: p.error }, 400);
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `fct:${day}:${p.address}`;
+  const n = Number((await env.ALLY.get(key)) || 0);
+  if (n >= 5) return json(env, { ok: false, error: "Daily limit reached for this wallet. Try again tomorrow." }, 429);
+  await env.ALLY.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
+  const hash = await signAndSend(env, (seq) => faucetTx({
+    issuer: env.TOKEN_ISSUER, seq, passphrase: env.NETWORK_PASSPHRASE, code: env.TOKEN_CODE, to: p.address, amount: p.amount,
+  }));
+  return json(env, { ok: true, hash, amount: p.amount });
+}
+
+async function onMarket(env) {
+  if (!env.FAUCET_SECRET) return json(env, { ok: false, error: "Faucet is not configured" }, 503);
+  const horizon = env.HORIZON_URL || "https://horizon-testnet.stellar.org";
+  const j = await fetch(`${horizon}/offers?seller=${env.TOKEN_ISSUER}&limit=20`).then((r) => r.json());
+  const live = (j._embedded?.records || []).some((o) =>
+    o.selling.asset_code === env.TOKEN_CODE && o.buying.asset_type === "native" && Number(o.amount) > 100000);
+  if (live) return json(env, { ok: true, already: true });
+  const hash = await signAndSend(env, (seq) => marketTx({
+    issuer: env.TOKEN_ISSUER, seq, passphrase: env.NETWORK_PASSPHRASE, code: env.TOKEN_CODE,
+  }));
+  return json(env, { ok: true, hash });
 }
 
 // ---------- /invoice ----------

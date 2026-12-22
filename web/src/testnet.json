@@ -8,7 +8,6 @@
   "token": {
     "code": "TUSD",
     "issuer": "GCNN2SX2G263PYBOXS3L7EAXRTVP4BDJR566VFLCEHZHWJ75B7COJQUN",
-    "issuerSecret": "SDXHYEN5APHUT3AGDGPPH2SMS3TA3GODSZZFCV5X6BEXDXC3GGMZEVZU",
     "contractId": "CB2LOY7RDGFX6K7AEU45TX7VNB5CWTKOAQKTSYRF3EJKLBNCQGEKVSAX"
   },
   "demoVault": "CCYMEW32ODXIHJIY7C3EDUPCWHXUP3O2XDCJXNFOJB4IWQZUAO3ZWAJ7",
@@ -27,5 +26,6 @@
       "faucet": "anchor",
       "anchor": "testanchor.stellar.org"
     }
-  }
+  },
+  "faucetUrl": "https://ally-bot.rgdgtl.workers.dev"
 }

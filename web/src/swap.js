@@ -1,6 +1,6 @@
 // Pay with any asset: Stellar's built-in exchange (path payments) converts what the
 // payer holds (XLM here) into the invoice's currency, then the normal pay() runs.
-import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, BASE_FEE, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { cfg, ensureTrustline, fromUnits, server } from "./net.js";
 
 const HORIZON = cfg.horizonUrl || "https://horizon-testnet.stellar.org";
@@ -24,25 +24,12 @@ export async function quoteXlm(token, units) {
   return { sendAmount: best.source_amount, path: best.path.map(toAsset) };
 }
 
-// Testnet only: our TUSD issuer keeps a standing offer on the exchange (5 XLM per
-// TUSD), so there is always a market. On mainnet real market makers provide this.
+// Testnet only: the TUSD issuer keeps a standing offer on the exchange (5 XLM per
+// TUSD), so there is always a market. The Ally worker places it if it's missing.
+// On mainnet real market makers provide this.
 export async function ensureTusdMarket(token) {
-  if (token.faucet !== "issuer" || !cfg.token.issuerSecret) return;
-  const j = await fetch(`${HORIZON}/offers?seller=${token.issuer}&limit=20`).then((r) => r.json());
-  const live = (j._embedded?.records || []).some((o) =>
-    o.selling.asset_code === token.code && o.buying.asset_type === "native" && Number(o.amount) > 100_000);
-  if (live) return;
-  const kp = Keypair.fromSecret(cfg.token.issuerSecret);
-  const acct = await server.getAccount(kp.publicKey());
-  const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: cfg.passphrase })
-    .addOperation(Operation.manageSellOffer({
-      selling: new Asset(token.code, token.issuer), buying: Asset.native(), amount: "1000000", price: "5",
-    }))
-    .setTimeout(120).build();
-  tx.sign(kp);
-  const res = await server.sendTransaction(tx);
-  if (res.status === "ERROR") throw new Error("Couldn't open the test market");
-  await server.pollTransaction(res.hash, { attempts: 30 });
+  if (token.faucet !== "issuer" || !cfg.faucetUrl) return;
+  await fetch(`${cfg.faucetUrl}/market`, { method: "POST" }).catch(() => {});
 }
 
 // Swap XLM -> exactly `units` of `token` into the payer's own wallet.

@@ -4,8 +4,9 @@
 //   takes its code hash, so the web app can create new vaults from the same
 //   code without uploading it again.
 // - Creates a fresh issuer for the test dollar "TUSD" and deploys its asset
-//   contract. The issuer secret goes into src/testnet.json so the in-app
-//   faucet can hand out test dollars. TESTNET ONLY: never do this on mainnet.
+//   contract. The issuer secret is printed once, NOT written to the repo: put it
+//   in the worker with `npx wrangler secret put FAUCET_SECRET` (bot-worker/), which
+//   runs the faucet. TESTNET ONLY.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,10 +52,10 @@ async function main() {
     token: {
       code: "TUSD",
       issuer: issuer.publicKey(),
-      // Testnet faucet key. Public on purpose; it only controls a test token.
-      issuerSecret: issuer.secret(),
       contractId: tokenId,
     },
+    // The faucet runs in the Ally worker (bot-worker), which holds the issuer key as a secret.
+    faucetUrl: "https://ally-bot.rgdgtl.workers.dev",
     demoVault: dep.vault.id,
     // Currencies a vault can collect. TUSD: in-app faucet. USDC: Circle's testnet
     // USDC, which Stellar's test anchor can cash out (SEP-24).
@@ -68,6 +69,7 @@ async function main() {
   };
   fs.writeFileSync(path.join(here, "..", "src", "testnet.json"), JSON.stringify(out, null, 2) + "\n");
   console.log("wrote web/src/testnet.json");
+  console.log(`\nFaucet: in bot-worker/, set TOKEN_ISSUER = "${issuer.publicKey()}" in wrangler.toml and run:\n  echo ${issuer.secret()} | npx wrangler secret put FAUCET_SECRET`);
 }
 
 main().catch((e) => {

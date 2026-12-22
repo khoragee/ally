@@ -21,7 +21,11 @@ EXPLORER = "https://stellar.expert/explorer/testnet"
 APP_URL = "https://useallya.vercel.app"
 # Any existing testnet account; only used as the source of read-only simulations.
 READ_ACCOUNT = "GCNN2SX2G263PYBOXS3L7EAXRTVP4BDJR566VFLCEHZHWJ75B7COJQUN"
+# Testnet "test dollars" (TUSD). FAUCET_SECRET (a secret) signs for this issuer.
+TOKEN_ISSUER = "GCNN2SX2G263PYBOXS3L7EAXRTVP4BDJR566VFLCEHZHWJ75B7COJQUN"
+TOKEN_CODE = "TUSD"
 
 # Secrets (not in this file). Set once with:
 #   npx wrangler secret put TELEGRAM_BOT_TOKEN
 #   npx wrangler secret put WEBHOOK_SECRET
+#   npx wrangler secret put FAUCET_SECRET   (printed by scripts/rotate-faucet-key.mjs)

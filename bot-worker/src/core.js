@@ -1,7 +1,7 @@
 // Pure logic for the Ally alerts worker: no network, no storage. Tested offline.
 import { Buffer } from "node:buffer";
 import {
-  Account, Address, BASE_FEE, Keypair, Operation, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr,
+  Account, Address, Asset, BASE_FEE, Keypair, Operation, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr,
 } from "@stellar/stellar-base";
 
 const StellarExtra = { Address, Keypair };
@@ -167,4 +167,35 @@ export function invoiceCreatedText({ id, units, label, code, payUrl }) {
     "",
     "I'll message you here the moment it's paid.",
   ].join("\n");
+}
+
+// ---------- testnet faucet (the TUSD issuer's signing key stays in this worker) ----------
+
+const MAX_FAUCET = 500;
+
+export function parseFaucet(body) {
+  const address = String(body?.address || "");
+  const amount = Number(body?.amount ?? MAX_FAUCET);
+  if (!StrKey.isValidEd25519PublicKey(address)) return { error: "Not a Stellar account address (G…)." };
+  if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_FAUCET) return { error: `Amount must be 1–${MAX_FAUCET}.` };
+  return { address, amount: String(Math.floor(amount * 1e7) / 1e7) };
+}
+
+// A payment of test dollars from the issuer account, signed later by the faucet key.
+export function faucetTx({ issuer, seq, passphrase, code, to, amount }) {
+  const asset = new Asset(code, issuer);
+  return new TransactionBuilder(new Account(issuer, String(seq)), { fee: BASE_FEE, networkPassphrase: passphrase })
+    .addOperation(Operation.payment({ destination: to, asset, amount }))
+    .setTimeout(60)
+    .build();
+}
+
+// A standing offer selling test dollars for XLM, so "Pay with XLM" always has a market.
+export function marketTx({ issuer, seq, passphrase, code }) {
+  return new TransactionBuilder(new Account(issuer, String(seq)), { fee: BASE_FEE, networkPassphrase: passphrase })
+    .addOperation(Operation.manageSellOffer({
+      selling: new Asset(code, issuer), buying: Asset.native(), amount: "1000000", price: "5",
+    }))
+    .setTimeout(60)
+    .build();
 }
