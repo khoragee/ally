@@ -10,6 +10,12 @@
 <body>
   <nav class="top">
     <a class="logo" href="/"><span class="logo-mark"></span>Ally</a>
+    <div class="nav-links">
+      <a href="/#how">How it works</a>
+      <a href="/pay.html">Pay an invoice</a>
+      <a href="/">Get paid</a>
+      <a href="/judge.html">Judge mode</a>
+    </div>
     <div class="nav-right">
       <span class="label"><span class="dot warn"></span>Testnet</span>
       <span id="who" class="pill hide"></span>
@@ -24,9 +30,20 @@
         <span class="label"><span class="dot"></span>Built on Stellar · Bell upgrade</span>
         <h1 style="margin-top:18px">Get paid. Know <em>exactly</em> who paid.</h1>
         <p>Every invoice gets its own Stellar address. Clients pay in one tap on the pay page, or from a Stellar wallet that supports the new invoice addresses, and Ally matches the payment to the invoice for you. No memos, no screenshots, no guessing.</p>
-        <div class="btn-row">
-          <button id="start-test" class="btn">Try it with a test wallet</button>
-          <button id="start-varial" class="btn secondary">Connect Varial</button>
+        <div class="roles">
+          <div class="role">
+            <span class="label">I want to get paid</span>
+            <p class="muted">Create invoices and send pay links.</p>
+            <div class="btn-row">
+              <button id="start-test" class="btn">Start with a test wallet</button>
+              <button id="start-varial" class="btn secondary">Connect Varial</button>
+            </div>
+          </div>
+          <div class="role">
+            <span class="label">I have an invoice to pay</span>
+            <p class="muted">Open the pay link you were sent, or paste it here.</p>
+            <div class="btn-row"><a class="btn secondary" href="/pay.html">Pay an invoice</a></div>
+          </div>
         </div>
         <p style="margin-top:14px;font-size:14px"><a href="/judge.html">Judging? Run the whole flow in one click →</a></p>
         <p class="muted" style="font-size:13.5px;margin-top:14px">Runs on Stellar testnet with test dollars. Nothing here is real money.</p>
@@ -118,6 +135,7 @@
         <div class="grid">
           <div class="card">
             <h3>New invoice</h3>
+            <div id="inv-made" class="notice hide" style="margin-bottom:16px"></div>
             <form id="new-inv">
               <label class="field"><span>What it's for</span><input id="inv-label" maxlength="80" placeholder="Logo design for Acme" required /></label>
               <label class="field"><span>Amount (<span class="tok">TUSD</span>)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /><span id="inv-ngn" class="ngn" style="display:block;margin-top:6px"></span></label>

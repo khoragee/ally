@@ -237,6 +237,23 @@ $("#p-pay").onclick = (e) => busy(e.currentTarget, async () => {
 $("#copy-addr").onclick = () => copy(wAddr, "Address copied");
 
 (async () => {
+  if (!vaultId && !id) {
+    // No invoice in the URL: show "paste your pay link".
+    $("#loading").classList.add("hide");
+    $("#enter").classList.remove("hide");
+    $("#enter-form").onsubmit = (e) => {
+      e.preventDefault();
+      try {
+        const u = new URL($("#enter-link").value.trim());
+        if (u.searchParams.get("v") && u.searchParams.get("i")) {
+          location.href = `/pay.html?v=${encodeURIComponent(u.searchParams.get("v"))}&i=${encodeURIComponent(u.searchParams.get("i"))}`;
+          return;
+        }
+      } catch { /* fall through */ }
+      toast("That doesn't look like an Ally pay link.", true);
+    };
+    return;
+  }
   if (!vaultId || !id || !/^\d+$/.test(id)) {
     $("#loading").classList.add("hide");
     return $("#notfound").classList.remove("hide");

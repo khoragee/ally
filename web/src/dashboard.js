@@ -243,6 +243,13 @@ $("#new-inv").onsubmit = (e) => {
     $("#inv-ngn").textContent = "";
     await refresh();
     copy(payLink(r.id), `Invoice #${r.id} created. Pay link copied`);
+    const made = $("#inv-made");
+    made.innerHTML = `<strong>Invoice #${r.id} is ready.</strong> Send this link to your client. It's the page they pay on:<br />
+      <span class="mono" style="font-size:12.5px;word-break:break-all">${payLink(r.id)}</span>
+      <div class="btn-row" style="margin-top:10px"><a class="btn small" href="${payLink(r.id)}" target="_blank" rel="noopener">Open pay page</a><button class="btn ghost small" type="button" id="made-copy">Copy link</button></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">Testing on your own? Open the link in an <strong>incognito window</strong> to pay as the client. That's where you get test dollars.</p>`;
+    made.classList.remove("hide");
+    $("#made-copy").onclick = () => copy(payLink(r.id), "Pay link copied");
   });
 };
 $("#cashout").onclick = (e) => busy(e.currentTarget, async () => {
