@@ -23,7 +23,17 @@ mkdir -p deployments
 
 units() { node -e 'const [w,f=""]=process.argv[1].split(".");console.log((BigInt(w)*10000000n+BigInt((f+"0000000").slice(0,7))).toString())' "$1"; }
 vault() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).vault)' "$OUT"; }
-run() { echo "\$ $*" >>"$LOG"; "$@" 2>&1 | tee -a "$LOG"; }
+# Run a command: show and log all its output, stop with the error if it fails,
+# and print only its last line on stdout (for VAR=$(run ...)).
+run() {
+  echo "\$ $*" >>"$LOG"
+  local out status=0
+  out=$("$@" 2>&1) || status=$?
+  printf '%s\n' "$out" >>"$LOG"
+  printf '%s\n' "$out" | grep -v dotenv_parent_resolution | grep -v '^\s*+\?\[settings\]' | grep -v '^\s*+dotenv' >&2
+  if [ $status -ne 0 ]; then echo "✗ Failed (details above, also in $LOG)" >&2; exit $status; fi
+  printf '%s\n' "$out" | tail -1
+}
 
 # XLM balance of an account (Horizon).
 xlm() { node -e 'fetch("https://horizon.stellar.org/accounts/"+process.argv[1]).then(r=>r.json()).then(j=>console.log((j.balances||[]).find(b=>b.asset_type==="native")?.balance??"0"))' "$1"; }
@@ -32,7 +42,7 @@ xlm() { node -e 'fetch("https://horizon.stellar.org/accounts/"+process.argv[1]).
 confirm_cost() {
   local what="$1"; shift
   local fee=""
-  if XDR=$("$@" --build-only 2>/dev/null | tail -1) && SIM=$(echo "$XDR" | stellar tx simulate --network $NET 2>/dev/null | tail -1); then
+  if XDR=$("$@" --build-only 2>>"$LOG" | tail -1) && SIM=$(echo "$XDR" | stellar tx simulate --network $NET 2>>"$LOG" | tail -1); then
     fee=$(node -e '
       const { TransactionBuilder } = require("./app/node_modules/@stellar/stellar-sdk");
       const tx = TransactionBuilder.fromXDR(process.argv[1], process.argv[2]);
