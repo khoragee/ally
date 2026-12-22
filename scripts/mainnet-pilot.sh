@@ -20,6 +20,9 @@ USDC=CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75   # Circle USDC on
 OUT=deployments/mainnet.json
 LOG=deployments/mainnet-log.txt
 mkdir -p deployments
+# Mainnet can be busy: offer up to 0.01 XLM per transaction for inclusion
+# (you pay the going rate, usually far less). Soroban resource fees are separate.
+export STELLAR_INCLUSION_FEE="${STELLAR_INCLUSION_FEE:-100000}"
 
 units() { node -e 'const [w,f=""]=process.argv[1].split(".");console.log((BigInt(w)*10000000n+BigInt((f+"0000000").slice(0,7))).toString())' "$1"; }
 vault() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).vault)' "$OUT"; }
