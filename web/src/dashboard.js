@@ -2,7 +2,7 @@ import { ngn, ngnRate } from "./fx.js";
 import "./style.css";
 import { cfg, contractUrl, isAccount, ensureTrustline, fromUnits, short, toUnits, tokenBalance, tokenOptions, txUrl, vaultToken } from "./net.js";
 import { anchorInfo, authenticate, limits, openForm, sendToAnchor, startWithdraw, waitFor } from "./anchor.js";
-import { connect, forget, lastKind } from "./wallet.js";
+import { connect, forget, lastKind, walletLabel } from "./wallet.js";
 import {
   cancelInvoice, createInvoice, createVault, forgetVault, listInvoices, payout, refund,
   savedVault, syncPayments, totals, useExistingVault,
@@ -35,9 +35,9 @@ function log(html) {
 }
 
 // ---------- connect ----------
-async function start(kind) {
-  wallet = await connect(kind, "owner");
-  $("#who").textContent = `${kind === "test" ? "Test wallet" : "Varial"} · ${short(wallet.address, 4)}`;
+async function start(kind, opts) {
+  wallet = await connect(kind, "owner", opts);
+  $("#who").textContent = `${walletLabel(wallet)} · ${short(wallet.address, 4)}`;
   $("#who").classList.remove("hide");
   $("#signout").classList.remove("hide");
   vault = savedVault(wallet.address);
@@ -208,7 +208,7 @@ async function sync(quiet = false) {
 
 // ---------- events ----------
 $("#start-test").onclick = (e) => busy(e.currentTarget, () => start("test"));
-$("#start-varial").onclick = (e) => busy(e.currentTarget, () => start("varial"));
+$("#start-varial").onclick = (e) => busy(e.currentTarget, () => start("wallet"));
 $("#signout").onclick = () => {
   forget("owner");
   location.reload();
@@ -355,7 +355,7 @@ setInterval(() => {
 (async () => {
   const k = lastKind("owner");
   if (k) {
-    try { await start(k); return; } catch (e) { console.warn(e); forget("owner"); }
+    try { await start(k, { silent: true }); return; } catch (e) { console.warn(e); forget("owner"); }
   }
   show("v-start");
 })();

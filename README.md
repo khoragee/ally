@@ -61,6 +61,7 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Pay with XLM (path payments) | Done. **Verified live on testnet (Dec 18):** XLM → 10 TUSD swap, then the invoice was paid in full. The pay page quotes XLM → invoice currency on Stellar's built-in exchange (Horizon `/paths/strict-receive`), swaps with max 2% slippage, then pays. On testnet the TUSD issuer keeps a standing offer so a market always exists. |
 | Naira price + receipts | Done. **Verified live on testnet (Dec 18):** receipt for invoice #1 shows ≈ ₦13,863 and the payment with its transaction link. ₦ equivalents use a live USD→NGN rate (open.er-api.com, display only). `receipt.html` shows the invoice and every payment with its Stellar transaction; "Save as PDF" prints it. |
 | Escrow: "hold until approved" | Done. **Verified live on testnet (Dec 21)**, in the app and in judge mode. Asked for by a tester ("secure the payment"). See *Escrow* below. Needs vaults created with the Dec 21 contract code. |
+| Any Stellar wallet (Stellar Wallets Kit) | Built Dec 22, **not yet verified live with each wallet**. "Connect a wallet" opens the kit's picker: Varial, LOBSTR, xBull, Albedo, Hana, Rabet, WalletConnect and more. The wallet must be set to Stellar testnet. |
 | Passkey wallet | Not built yet. |
 | Yield on idle funds (Blend) | Not built yet. |
 

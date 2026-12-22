@@ -1,9 +1,13 @@
 // Two ways to sign:
 // - "test": a throwaway testnet key kept in this browser (no extension needed,
 //   works on phones). Funded by friendbot on first use.
-// - "varial": the Varial (formerly Freighter) browser extension.
+// - "wallet": any Stellar wallet through Stellar Wallets Kit: Varial (formerly
+//   Freighter), LOBSTR, xBull, Albedo, Hana, Rabet, WalletConnect and more.
+//   ("varial", the old name of this option, maps to it.)
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
-import { isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
+import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
+import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
+import { SwkAppDarkTheme } from "@creit.tech/stellar-wallets-kit/types";
 import { cfg, ensureFunded } from "./net.js";
 
 const KEY = (role) => `ally.testkey.${role}`;
@@ -33,28 +37,60 @@ async function testWallet(role) {
   };
 }
 
-async function varialWallet() {
-  const c = await isConnected();
-  if (!c.isConnected) throw new Error("Varial isn't installed in this browser. Use the test wallet instead.");
-  const acc = await requestAccess();
-  if (acc.error) throw new Error(acc.error.message || "Varial access was refused.");
+const WID = (role) => `ally.walletid.${role}`;
+let kitReady = false;
+function kit() {
+  if (!kitReady) {
+    StellarWalletsKit.init({
+      modules: defaultModules(),
+      network: cfg.passphrase,
+      theme: { ...SwkAppDarkTheme, primary: "#b8f36b", "primary-foreground": "#0c0f10" },
+    });
+    kitReady = true;
+  }
+  return StellarWalletsKit;
+}
+
+// silent: reconnect to the wallet picked last time without opening the picker.
+async function kitWallet(role, silent) {
+  const k = kit();
+  let address;
+  if (silent) {
+    const id = storage()?.getItem(WID(role));
+    if (!id) throw new Error("No wallet picked yet");
+    k.setWallet(id);
+    ({ address } = await k.getAddress());
+  } else {
+    ({ address } = await k.authModal());
+  }
+  if (!address) throw new Error("No wallet connected.");
+  const name = k.selectedModule?.productName || "Wallet";
+  storage()?.setItem(WID(role), k.selectedModule?.productId || "");
   return {
-    kind: "varial",
-    address: acc.address,
+    kind: "wallet",
+    name,
+    address,
     async sign(txXdr) {
-      const r = await signTransaction(txXdr, { networkPassphrase: cfg.passphrase, address: acc.address });
-      if (r.error) throw new Error(r.error.message || "Signature refused");
-      return r.signedTxXdr;
+      try {
+        const r = await k.signTransaction(txXdr, { networkPassphrase: cfg.passphrase, address });
+        return r.signedTxXdr;
+      } catch (e) {
+        throw new Error(e?.message || `${name} didn't sign. Check that it's set to Stellar testnet.`);
+      }
     },
   };
 }
 
 // role: "owner" (freelancer dashboard) or "payer" (pay page) keep separate test keys.
-export async function connect(kind, role) {
-  const w = kind === "varial" ? await varialWallet() : await testWallet(role);
-  storage()?.setItem(KIND(role), kind);
+export async function connect(kind, role, { silent = false } = {}) {
+  const k = kind === "test" ? "test" : "wallet";
+  const w = k === "wallet" ? await kitWallet(role, silent) : await testWallet(role);
+  storage()?.setItem(KIND(role), k);
   return w;
 }
+
+// Label for the wallet pill: "Test wallet" or the wallet's own name.
+export const walletLabel = (w) => (w.kind === "test" ? "Test wallet" : w.name || "Wallet");
 
 export function lastKind(role) {
   return storage()?.getItem(KIND(role)) || null;

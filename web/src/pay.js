@@ -1,7 +1,7 @@
 import "./style.css";
 import QRCode from "qrcode";
 import { contractUrl, ensureTrustline, faucet, fromUnits, invoiceAddress, server, short, toUnits, tokenBalance, txUrl, vaultToken } from "./net.js";
-import { connect, lastKind } from "./wallet.js";
+import { connect, lastKind, walletLabel } from "./wallet.js";
 import { getEscrow, getInvoice, incomingTransfers, payDirect, releaseEscrow } from "./vault.js";
 import { anchorInfo, authenticate, limits, openForm, startDeposit, waitFor } from "./anchor.js";
 import { $, busy, copy, statusOf, toast } from "./ui.js";
@@ -112,7 +112,7 @@ async function useWallet(kind) {
   wallet = await connect(kind, "payer");
   $("#w-none").classList.add("hide");
   $("#w-on").classList.remove("hide");
-  $("#w-who").textContent = `${kind === "test" ? "Test wallet" : "Varial"} · ${short(wallet.address, 4)}`;
+  $("#w-who").textContent = `${walletLabel(wallet)} · ${short(wallet.address, 4)}`;
   renderEscrow();
   await refreshBalance();
 }
@@ -148,7 +148,7 @@ function guide() {
 }
 
 $("#w-test").onclick = (e) => busy(e.currentTarget, () => useWallet("test"));
-$("#w-varial").onclick = (e) => busy(e.currentTarget, () => useWallet("varial"));
+$("#w-varial").onclick = (e) => busy(e.currentTarget, () => useWallet("wallet"));
 $("#p-faucet").onclick = (e) => busy(e.currentTarget, () => addTestMoney()).then(() => wallet && guide());
 async function addTestMoney() {
   if (token.faucet === "issuer") {
