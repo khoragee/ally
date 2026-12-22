@@ -2,11 +2,14 @@
 
 **One Stellar address per invoice. Payments match themselves.**
 
-**Live demo (testnet): [useallya.vercel.app](https://useallya.vercel.app)**. Click "Try it with a test wallet", create a vault and an invoice, then open its pay link in another tab and pay it.
+**Live demo (testnet): [useallya.vercel.app](https://useallya.vercel.app)**. Click "Start with a test wallet", create a vault and an invoice, then open its pay link in an incognito window and pay it as the client.
 
 Ally gives every invoice its own deposit address, but all the money lands in one Soroban contract.
-A client pays the invoice's address from any wallet; Ally reads which invoice it was for,
-credits it on-chain and sends the freelancer a "you got paid" alert.
+A client pays in one tap on the invoice's pay page (with Varial, LOBSTR, xBull or any wallet in
+Stellar Wallets Kit), or sends to the invoice's own address from a wallet that supports W-addresses.
+Ally reads which invoice it was for, credits it on-chain and sends the freelancer a "you got paid"
+alert on Telegram. Also: invoices from Telegram, pay with XLM, Naira prices, receipts, escrow
+("hold until approved") and cash-out to a bank through a Stellar anchor.
 
 Built for **Stellar Hacks: Full Orbit** (Dec 2026) on the **Bell upgrade (Protocol 30)**, which added
 muxed contract addresses ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)):
@@ -44,6 +47,25 @@ Two ways to pay an invoice:
 Also handled: partial payments, overpayments (refundable), cancelled invoices (late payments are recorded and fully refundable),
 stray transfers with no invoice id (shown as *unallocated*), and payouts to a muxed address (e.g. an anchor's deposit address for a cash-out).
 
+## Real users
+
+Ten people tested on their own phones (Dec 18–21) and nine paid their invoice in full, each invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
+
+| Tester | Invoice | What happened |
+|---|---|---|
+| Winner | [#11 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=11) | *"Yes I will use it because it is easy to operate, payment is fast and easy to make."* Saved the receipt as a PDF. |
+| Beckham | [#3 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=3) | Paid and sent back a screenshot of his receipt (≈ ₦6,932). |
+| Andrew | [#5 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=5) | Got stuck on which button came next ("I go click use a test wallet Abi?", "Na here e end Abi?"). |
+| Elvis | [#4 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=4) | Saved his receipt as a PDF and sent it back. |
+| Anthony | [#7 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=7) | Paid for a LinkedIn banner. |
+| Daniel | – | Tested and agreed to be listed. |
+
+What we changed because of them:
+
+- **Numbered steps on the pay page** ("1 · Get 500 test dollars", "2 · Pay now") and a clear "You're all done" screen, after Andrew's questions.
+- **An intro on the pay page, navigation, and a "who it's for" landing section**, after a tester said he "didn't really get what the app is for".
+- **Escrow ("hold until approved")**, after a tester asked for a way to "secure the payment".
+
 ## What's real and what isn't
 
 | Part | Status |
@@ -64,6 +86,39 @@ stray transfers with no invoice id (shown as *unallocated*), and payouts to a mu
 | Any Stellar wallet (Stellar Wallets Kit) | Built Dec 22. **Verified live on testnet with Varial** (connect, then sign a vault deployment); other wallets in the picker are not yet tested one by one. "Connect a wallet" opens the kit's picker: Varial, LOBSTR, xBull, Albedo, Hana, Rabet, WalletConnect and more. The wallet must be set to Stellar testnet. |
 | Passkey wallet | Not built yet. |
 | Yield on idle funds (Blend) | Not built yet. |
+
+## Escrow ("hold until approved")
+
+A tester asked for a way to "secure the payment". New clients and freelancers often don't trust each other: the client fears paying for work that never comes, and the freelancer fears starting without proof the money exists. A held invoice fixes both:
+
+1. The freelancer ticks **Hold until the client approves** when creating the invoice.
+2. The client pays on the pay page. The money is locked in the freelancer's vault: they can see it, but `payout` refuses to touch it (`FundsHeld`).
+3. When the work arrives, the client taps **Release**. If nobody does, anyone can release it after the hold period (7 days), so the freelancer is never stuck.
+4. Until then the freelancer can refund it, but **only to the wallet that paid** (`NotPayer` otherwise).
+
+Honest limits:
+
+- **Pay page only.** Held invoices refuse W-address credits (`PayOnPayPage`), because the contract must know which wallet paid in order to let it release.
+- **One payer per held invoice.** Only the first paying wallet can add more or release.
+- **No referee.** It proves the money is there and lets the client approve it. It doesn't settle disputes: if the work is bad, the client can't force a refund, only the freelancer can refund. A dispute or arbitration step is future work.
+- **Mainnet:** holding funds for others can be a regulated activity in some countries. Ally never holds the money itself (it stays in the freelancer's own vault contract), but a mainnet launch would need a legal check.
+
+Contract tests: `held_payment_cannot_be_paid_out_until_released`, `unheld_money_can_still_be_paid_out_next_to_held_money`, `only_the_first_payer_can_pay_a_held_invoice`, `before_the_deadline_release_needs_the_payer_after_it_anyone`, `held_money_can_only_be_refunded_to_the_payer`, `held_invoices_refuse_w_address_credits_and_bad_hold_days`.
+
+## Running on mainnet
+
+A small pilot with real Circle USDC on Stellar mainnet (Dec 22), using the same contract code as testnet (`83d5e6b0…0e7a`):
+
+| Step | Transaction |
+|---|---|
+| Upload the vault contract code | [d419c506…](https://stellar.expert/explorer/public/tx/d419c506d2c99c31e61cc3b447057ca1e3ef3a2e290bf4ca18a6f247ef4feaa7) |
+| Create a USDC vault: [`CAE6EU…DMJO`](https://stellar.expert/explorer/public/contract/CAE6EU2XYEYRLEKTC2TKA4DJUKIFAKJDXGLPPNKLL7XCPLVN6RESDMJO) | [be87e6f5…](https://stellar.expert/explorer/public/tx/be87e6f5f3daba153435dddfa98dc4fa22e9a5af379ad11625366c52ac96bee9) |
+| Create invoice #1, “Mainnet pilot”, 1 USDC | [2308ff5f…](https://stellar.expert/explorer/public/tx/2308ff5fa9e8ace194948aaaa28b104d47b279dcd66f561f7be9a406b33ce3ff) |
+| Pay 1 USDC **from the Varial wallet straight to the invoice's W-address** `WAE6EU2X…AAHRCU` (no memo) | [70eba3a5…](https://stellar.expert/explorer/public/tx/70eba3a5591ec187250af365b3c984791efd4cbac9b260aebe2b57fc2bb02966) |
+| Ally's reconciler matched it: invoice #1 → **Paid** (1/1) | [c6dffab8…](https://stellar.expert/explorer/public/tx/c6dffab8c40d4f59ec876c30dd90b7291f11d1bf03682dd232947f0feedceab4) |
+| Pay the 1 USDC out of the vault to the freelancer's wallet | [b2e8c83c…](https://stellar.expert/explorer/public/tx/b2e8c83ce6eb0f1a8ab9d7fe0a173ef163b5701feb4dc7fd49b2acfd88aba6f5) |
+
+Run it yourself with [`scripts/mainnet-pilot.sh`](scripts/mainnet-pilot.sh) (`key` → `deploy` → `invoice` → `reconcile` → `status` → `payout` → `sweep`). It shows the cost and asks before spending. Uploading the 17 KB contract cost about 20 XLM; everything else cost a fraction of an XLM. The live website stays on testnet.
 
 ## How to run
 
@@ -134,55 +189,3 @@ Filled in by `npm run demo` (`deployments/testnet.json`).
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-## Running on mainnet
-
-A small pilot with real Circle USDC on Stellar mainnet (Dec 22), using the same contract code as testnet (`83d5e6b0…0e7a`):
-
-| Step | Transaction |
-|---|---|
-| Upload the vault contract code | [d419c506…](https://stellar.expert/explorer/public/tx/d419c506d2c99c31e61cc3b447057ca1e3ef3a2e290bf4ca18a6f247ef4feaa7) |
-| Create a USDC vault: [`CAE6EU…DMJO`](https://stellar.expert/explorer/public/contract/CAE6EU2XYEYRLEKTC2TKA4DJUKIFAKJDXGLPPNKLL7XCPLVN6RESDMJO) | [be87e6f5…](https://stellar.expert/explorer/public/tx/be87e6f5f3daba153435dddfa98dc4fa22e9a5af379ad11625366c52ac96bee9) |
-| Create invoice #1, “Mainnet pilot”, 1 USDC | [2308ff5f…](https://stellar.expert/explorer/public/tx/2308ff5fa9e8ace194948aaaa28b104d47b279dcd66f561f7be9a406b33ce3ff) |
-| Pay 1 USDC **from the Varial wallet straight to the invoice's W-address** `WAE6EU2X…AAHRCU` (no memo) | [70eba3a5…](https://stellar.expert/explorer/public/tx/70eba3a5591ec187250af365b3c984791efd4cbac9b260aebe2b57fc2bb02966) |
-| Ally's reconciler matched it: invoice #1 → **Paid** (1/1) | [c6dffab8…](https://stellar.expert/explorer/public/tx/c6dffab8c40d4f59ec876c30dd90b7291f11d1bf03682dd232947f0feedceab4) |
-| Pay the 1 USDC out of the vault to the freelancer's wallet | [b2e8c83c…](https://stellar.expert/explorer/public/tx/b2e8c83ce6eb0f1a8ab9d7fe0a173ef163b5701feb4dc7fd49b2acfd88aba6f5) |
-
-Run it yourself with [`scripts/mainnet-pilot.sh`](scripts/mainnet-pilot.sh) (`key` → `deploy` → `invoice` → `reconcile` → `status` → `payout` → `sweep`). It shows the cost and asks before spending. Uploading the 17 KB contract cost about 20 XLM; everything else cost a fraction of an XLM. The live website stays on testnet.
-
-## Real users
-
-Ten people tested on their own phones (Dec 18–21) and nine paid their invoice in full, each invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
-
-| Tester | Invoice | What happened |
-|---|---|---|
-| Winner | [#11 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=11) | *"Yes I will use it because it is easy to operate, payment is fast and easy to make."* Saved the receipt as a PDF. |
-| Beckham | [#3 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=3) | Paid and sent back a screenshot of his receipt (≈ ₦6,932). |
-| Andrew | [#5 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=5) | Got stuck on which button came next ("I go click use a test wallet Abi?", "Na here e end Abi?"). |
-| Elvis | [#4 · 5 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=4) | Saved his receipt as a PDF and sent it back. |
-| Anthony | [#7 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=7) | Paid for a LinkedIn banner. |
-| Daniel | – | Tested and agreed to be listed. |
-
-What we changed because of them:
-
-- **Numbered steps on the pay page** ("1 · Get 500 test dollars", "2 · Pay now") and a clear "You're all done" screen, after Andrew's questions.
-- **An intro on the pay page, navigation, and a "who it's for" landing section**, after a tester said he "didn't really get what the app is for".
-- **Escrow ("hold until approved")**, after a tester asked for a way to "secure the payment".
-
-## Escrow ("hold until approved")
-
-A tester asked for a way to "secure the payment". New clients and freelancers often don't trust each other: the client fears paying for work that never comes, and the freelancer fears starting without proof the money exists. A held invoice fixes both:
-
-1. The freelancer ticks **Hold until the client approves** when creating the invoice.
-2. The client pays on the pay page. The money is locked in the freelancer's vault: they can see it, but `payout` refuses to touch it (`FundsHeld`).
-3. When the work arrives, the client taps **Release**. If nobody does, anyone can release it after the hold period (7 days), so the freelancer is never stuck.
-4. Until then the freelancer can refund it, but **only to the wallet that paid** (`NotPayer` otherwise).
-
-Honest limits:
-
-- **Pay page only.** Held invoices refuse W-address credits (`PayOnPayPage`), because the contract must know which wallet paid in order to let it release.
-- **One payer per held invoice.** Only the first paying wallet can add more or release.
-- **No referee.** It proves the money is there and lets the client approve it. It doesn't settle disputes: if the work is bad, the client can't force a refund, only the freelancer can refund. A dispute or arbitration step is future work.
-- **Mainnet:** holding funds for others can be a regulated activity in some countries. Ally never holds the money itself (it stays in the freelancer's own vault contract), but a mainnet launch would need a legal check.
-
-Contract tests: `held_payment_cannot_be_paid_out_until_released`, `unheld_money_can_still_be_paid_out_next_to_held_money`, `only_the_first_payer_can_pay_a_held_invoice`, `before_the_deadline_release_needs_the_payer_after_it_anyone`, `held_money_can_only_be_refunded_to_the_payer`, `held_invoices_refuse_w_address_credits_and_bad_hold_days`.

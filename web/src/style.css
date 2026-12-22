@@ -211,3 +211,7 @@ details summary::marker { color: var(--muted); }
   .nav-links a:nth-child(1), .nav-links a:nth-child(4) { display: none; }
   .roles { grid-template-columns: 1fr; }
 }
+
+/* the hero glow bleeds past the edge on phones; never scroll sideways */
+html, body { overflow-x: clip; }
+#how .card > h3:first-child { margin-top: 0; }
