@@ -134,6 +134,20 @@ Filled in by `npm run demo` (`deployments/testnet.json`).
 
 MIT. See [LICENSE](LICENSE).
 
+## Running on mainnet
+
+A small pilot with real Circle USDC on Stellar mainnet (Dec 22), using the same contract code as testnet (`83d5e6b0…0e7a`):
+
+| Step | Transaction |
+|---|---|
+| Upload the vault contract code | [d419c506…](https://stellar.expert/explorer/public/tx/d419c506d2c99c31e61cc3b447057ca1e3ef3a2e290bf4ca18a6f247ef4feaa7) |
+| Create a USDC vault: [`CAE6EU…DMJO`](https://stellar.expert/explorer/public/contract/CAE6EU2XYEYRLEKTC2TKA4DJUKIFAKJDXGLPPNKLL7XCPLVN6RESDMJO) | [be87e6f5…](https://stellar.expert/explorer/public/tx/be87e6f5f3daba153435dddfa98dc4fa22e9a5af379ad11625366c52ac96bee9) |
+| Create invoice #1, “Mainnet pilot”, 1 USDC | [2308ff5f…](https://stellar.expert/explorer/public/tx/2308ff5fa9e8ace194948aaaa28b104d47b279dcd66f561f7be9a406b33ce3ff) |
+| Pay 1 USDC **from the Varial wallet straight to the invoice's W-address** `WAE6EU2X…AAHRCU` (no memo) | [70eba3a5…](https://stellar.expert/explorer/public/tx/70eba3a5591ec187250af365b3c984791efd4cbac9b260aebe2b57fc2bb02966) |
+| Ally's reconciler matched it: invoice #1 → **Paid** (1/1) | `record_payment` on the vault |
+
+Run it yourself with [`scripts/mainnet-pilot.sh`](scripts/mainnet-pilot.sh) (`key` → `deploy` → `invoice` → `reconcile` → `status` → `payout` → `sweep`). It shows the cost and asks before spending. Uploading the 17 KB contract cost about 20 XLM; everything else cost a fraction of an XLM. The live website stays on testnet.
+
 ## Real users
 
 Ten people tested on their own phones (Dec 18–21) and nine paid their invoice in full, each invoice in vault [`CBO2AV…5AKS`](https://stellar.expert/explorer/testnet/contract/CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS). Listed with their permission:
