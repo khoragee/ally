@@ -241,3 +241,7 @@ html, body { overflow-x: clip; }
   .check input { flex: none; margin: 3px 0 0; width: auto; }
 }
 .check { width: 100%; }
+/* the qrcode library writes an inline 440px height; keep the code square */
+.qr { height: auto !important; }
+.nav-links { scrollbar-width: none; }
+.nav-links::-webkit-scrollbar { display: none; }
