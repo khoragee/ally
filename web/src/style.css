@@ -245,3 +245,12 @@ html, body { overflow-x: clip; }
 .qr { height: auto !important; }
 .nav-links { scrollbar-width: none; }
 .nav-links::-webkit-scrollbar { display: none; }
+/* paid screen */
+.paid-card { text-align: center; padding: 40px; }
+.btn { justify-content: center; text-align: center; }
+@media (max-width: 640px) {
+  .paid-card { padding: 28px 16px 16px; }
+  .btn.wide { width: 100%; }
+  .nav-links { justify-content: space-between; gap: 10px; font-size: 13px; }  /* all four links fit at 360px */
+  footer { padding: 0 16px 32px; }
+}
