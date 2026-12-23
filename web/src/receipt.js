@@ -66,7 +66,7 @@ async function payments(createdAt) {
   try {
     const list = await payments(inv.createdAt);
     $("#r-pays").innerHTML = list.length
-      ? list.map((p) => `<li><span><span class="mono">${fromUnits(p.amount)}</span> ${token.code} · ${new Date(p.at).toUTCString().slice(5, 22)}</span><a class="mono muted" href="${txUrl(p.tx)}" target="_blank" rel="noopener">tx ↗</a></li>`).join("")
+      ? list.map((p) => `<li><span><span class="mono">${fromUnits(p.amount)}</span> ${token.code} · ${new Date(p.at).toUTCString().slice(5, 22)} UTC</span><a class="mono muted" href="${txUrl(p.tx)}" target="_blank" rel="noopener">tx ↗</a></li>`).join("")
       : `<li class="muted">No payment details in the last 7 days of network history. The totals above come from the contract.</li>`;
   } catch {
     $("#r-pays").innerHTML = `<li class="muted">Couldn't load payment details right now.</li>`;
