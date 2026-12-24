@@ -61,7 +61,7 @@ function renderEscrow() {
   if (key === escrowKey) return; // don't redraw (and drop a button press) on every poll
   escrowKey = key;
   $("#paid-msg").textContent = escrow && !escrow.released && escrow.held > 0n
-    ? "Your payment is held in escrow until it's released (see above)."
+    ? "You've paid, but the seller doesn't have the money yet. It's locked until you release it. Do that only when you have what you paid for."
     : "You're all done. The payment is recorded on Stellar, and you can close this page.";
   if (!escrow) { box.classList.add("hide"); $("#opt2").classList.remove("hide"); return; }
   // Held invoices are paid on this page only, so the contract knows who paid.
@@ -73,17 +73,20 @@ function renderEscrow() {
     box.innerHTML = `<span class="label"><span class="dot"></span>Escrow · released</span><p class="muted" style="margin:8px 0 0">The payment was released to the freelancer.</p>`;
   } else if (escrow.held > 0n) {
     box.innerHTML = `<span class="label"><span class="dot warn"></span>Escrow · money held</span>
-      <h3 style="margin:10px 0 6px">${fromUnits(escrow.held)} ${token?.code || ""} is locked in the freelancer's vault</h3>
+      <h3 style="margin:10px 0 6px">${isPayer ? `You paid ${fromUnits(escrow.held)} ${token?.code || ""}. It's locked, not sent yet.` : `${fromUnits(escrow.held)} ${token?.code || ""} is locked in the freelancer's vault`}</h3>
       <p class="muted" style="margin:0 0 14px">They can see it's there but can't withdraw it until ${isPayer ? "you release it" : "the client releases it"}. If that never happens, the freelancer can collect it from <span class="mono">${when}</span>. If something goes wrong, the freelancer can refund it, only to the wallet that paid.</p>
-      ${isPayer ? `<button id="esc-release" class="btn">Work received · Release payment</button>` : ""}`;
-    $("#esc-release")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      ${isPayer ? `<button id="esc-release" class="btn">I'm happy with the work · Release payment</button>` : ""}`;
+    $("#esc-release")?.addEventListener("click", (e) => {
+      if (!confirm(`Release ${fromUnits(escrow.held)} ${token?.code || ""} to the seller? Only do this once you've received the work. It can't be undone.`)) return;
+      busy(e.currentTarget, async () => {
       const r = await releaseEscrow(wallet, vaultId, id);
       notifyBot(vaultId, id);
       toast("Released. The freelancer has been paid.");
       $("#i-pending").classList.remove("hide");
       $("#i-pending").innerHTML = `Payment released. <a href="${txUrl(r.hash)}" target="_blank" rel="noopener">View on Stellar ↗</a>`;
       await load();
-    }));
+      });
+    });
   } else {
     box.innerHTML = `<span class="label"><span class="dot warn"></span>Escrow · protected payment</span>
       <p class="muted" style="margin:8px 0 0">Your payment will be <strong>held</strong> in the freelancer's vault, not sent to them, until you tap <strong>Release</strong> once the work is delivered. If you never do, the freelancer can collect it ${escrow.holdDays} days after you pay. Pay with Option 1 on this page.</p>`;
