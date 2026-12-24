@@ -373,7 +373,17 @@ setInterval(() => {
     try { await start(k, { silent: true }); return; } catch (e) { console.warn(e); forget("owner"); }
   }
   show("v-start");
+  if (location.hash === "#steps") $("#steps").scrollIntoView();
+  playDeal();
 })();
+
+// Landing: the example deal walks through Unpaid, Held, Released.
+function playDeal() {
+  const chat = $("#chat");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { chat.dataset.step = "1"; return; }
+  let n = 0;
+  setInterval(() => { if (!document.hidden) chat.dataset.step = String((n += 1) % 3); }, 3200);
+}
 
 // Exposed for debugging in the console.
 window.ally = { cfg, get vault() { return vault; }, forgetVault: () => wallet && forgetVault(wallet.address) };

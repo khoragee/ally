@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ally: one Stellar address per invoice</title>
-  <meta name="description" content="Give every invoice its own Stellar address. Payments match themselves." />
+  <title>Ally: get paid where you made the deal</title>
+  <meta name="description" content="Send an invoice in your Telegram group. The client pays, the money is locked on Stellar, and everyone sees it." />
   <link rel="icon" href="/favicon.svg" />
 </head>
 <body>
   <nav class="top">
     <a class="logo" href="/"><span class="logo-mark"></span>Ally</a>
     <div class="nav-links">
-      <a href="/#how">How it works</a>
+      <a href="/#steps">How it works</a>
       <a href="/pay.html">Pay an invoice</a>
       <a href="/">Get paid</a>
       <a href="/judge.html">Judge mode</a>
@@ -27,62 +27,106 @@
     <!-- not connected -->
     <section id="v-start" class="hero hide">
       <div>
-        <span class="label"><span class="dot"></span>Built on Stellar · Bell upgrade</span>
-        <h1 style="margin-top:18px">Get paid. Know <em>exactly</em> who paid.</h1>
-        <p>Every invoice gets its own Stellar address. Clients pay in one tap on the pay page, or from a Stellar wallet that supports the new invoice addresses, and Ally matches the payment to the invoice for you. No memos, no screenshots, no guessing.</p>
-        <div class="roles">
-          <div class="role">
-            <span class="label">I want to get paid</span>
-            <p class="muted">Create invoices and send pay links. Works with Varial, LOBSTR, xBull and other Stellar wallets.</p>
-            <div class="btn-row">
-              <button id="start-test" class="btn">Start with a test wallet</button>
-              <button id="start-varial" class="btn secondary">Connect a wallet</button>
-            </div>
-          </div>
-          <div class="role">
-            <span class="label">I have an invoice to pay</span>
-            <p class="muted">Open the pay link you were sent, or paste it here.</p>
-            <div class="btn-row"><a class="btn secondary" href="/pay.html">Pay an invoice</a></div>
-          </div>
+        <h1>Get paid where you made the deal.</h1>
+        <p class="lead">Add Ally to your Telegram group and send an invoice. Your client pays, the money is locked, and everyone in the chat can see it. It's released when the work is done.</p>
+        <div class="btn-row">
+          <button id="start-test" class="btn big">Start with a test wallet</button>
+          <button id="start-varial" class="btn big secondary">Connect a wallet</button>
         </div>
-        <p style="margin-top:14px;font-size:14px"><a href="/judge.html">Judging? Run the whole flow in one click →</a></p>
-        <p class="muted" style="font-size:13.5px;margin-top:14px">Runs on Stellar testnet with test dollars. Nothing here is real money.</p>
+        <p class="hero-links"><a href="/pay.html">I have an invoice to pay</a><a href="/judge.html">I'm judging this</a></p>
+        <p class="fine">Runs on Stellar testnet with test dollars. Nothing here is real money.</p>
       </div>
-      <div class="card">
-        <ol class="steps">
-          <li><strong>Create an invoice.</strong> Ally gives it its own address.</li>
-          <li><strong>Send the pay link</strong> to your client.</li>
-          <li><strong>They pay</strong> in one tap on the pay page, or from a Stellar wallet that supports W-addresses (like Varial).</li>
-          <li><strong>Ally matches it.</strong> The invoice flips to Paid, partial and over-payments included.</li>
-        </ol>
-        <div class="notice"><span class="label">How</span><br />One smart contract holds the money. Each invoice address is that contract plus an invoice number (a CAP-84 muxed address, <span class="mono">W…</span>).</div>
-      </div>
+      <figure class="stage">
+        <div class="chat" id="chat" data-step="0" aria-label="Example: a deal in a Telegram group">
+          <div class="chat-top"><strong>Logo project</strong><span>3 members</span></div>
+          <div class="msg me"><b>Tolu</b>/invoice@useallypaybot 50 Logo design</div>
+          <div class="msg bot">
+            <b>Ally</b>
+            <span class="deal-title">Logo design</span>
+            <span class="deal-sub">50 TUSD, invoice #12, from Tolu</span>
+            <span class="deal-state s0">Unpaid</span>
+            <span class="deal-state s1">Held: 50 TUSD</span>
+            <span class="deal-state s2">Released: 50 TUSD</span>
+            <span class="deal-btn s0">Pay 50 TUSD</span>
+            <span class="deal-btn s1">Client: release payment</span>
+            <span class="deal-btn s2">Receipt</span>
+          </div>
+          <div class="msg them later1"><b>Ada</b>Paid. You can start.</div>
+          <div class="msg them later2"><b>Ada</b>Love the logo. Released it.</div>
+        </div>
+        <figcaption>An example deal. The card reads its status from the Stellar contract.</figcaption>
+      </figure>
     </section>
 
-    <!-- landing: what Ally is, who it's for -->
+    <!-- landing -->
     <section id="how" class="hide">
-      <span class="label">Who it's for</span>
-      <h2 style="margin:12px 0 28px">Send a link instead of your account number.</h2>
-      <div class="grid three">
-        <div class="card"><span class="label">01 · Freelancers</span><h3>Bill clients anywhere</h3><p class="muted">Designers, developers and writers send an invoice link. Local or abroad, the client pays in digital dollars in seconds.</p></div>
-        <div class="card"><span class="label">02 · Small businesses</span><h3>No more fake alerts</h3><p class="muted">Every payment is checked on Stellar and matched to its invoice. You get a Telegram message the moment it lands, not a screenshot.</p></div>
-        <div class="card"><span class="label">03 · Communities</span><h3>Collect dues and fees</h3><p class="muted">One invoice per member or event. The dashboard shows who has paid, who paid part, and who still owes.</p></div>
+      <div class="band">
+        <div>
+          <h2>Ten people tried it on their own phones. Nine paid.</h2>
+          <p>They paid with test dollars. Then we ran Ally on Stellar mainnet, with real USDC sent from a wallet straight to an invoice's address.</p>
+          <div class="btn-row">
+            <a class="btn dark" href="https://stellar.expert/explorer/public/tx/70eba3a5591ec187250af365b3c984791efd4cbac9b260aebe2b57fc2bb02966" target="_blank" rel="noopener">See the mainnet payment</a>
+            <a class="btn line" href="https://github.com/khoragee/ally#real-users" target="_blank" rel="noopener">What testers did</a>
+          </div>
+        </div>
+        <blockquote>
+          <p>“Yes I will use it because it is easy to operate, payment is fast and easy to make.”</p>
+          <footer>Winner, tester. Paid <a href="/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=11">invoice #11</a></footer>
+        </blockquote>
       </div>
 
-      <span class="label" style="display:block;margin-top:64px">What you get</span>
-      <div class="grid three" style="margin-top:18px">
-        <div class="card"><h3>Deals in your Telegram group</h3><p class="muted">Send <span class="mono">/invoice 50 Logo design</span> in the group. The client pays from the chat, and everyone sees one live card: Unpaid, Held, Released.</p></div>
-        <div class="card"><h3>Pay with anything</h3><p class="muted">Clients pay in dollars, or with XLM: Stellar's built-in exchange converts it on the way in.</p></div>
-        <div class="card"><h3>Receipts and Naira prices</h3><p class="muted">Every invoice shows its ₦ value, and payers get a receipt they can save as a PDF.</p></div>
-        <div class="card"><h3>Cash out to your bank</h3><p class="muted">Move money to a Stellar anchor that pays out to a bank. On testnet that's Stellar's test anchor.</p></div>
-        <div class="card"><h3>Escrow for new clients</h3><p class="muted">Turn on "hold until approved": the client's money is locked in your vault until they release it, so both sides can trust the deal.</p></div>
-        <div class="card"><h3>Your money, your contract</h3><p class="muted">Funds sit in your own vault contract on Stellar. Nobody else can move them, including Ally.</p></div>
+      <div class="sec" id="steps">
+        <h2>How it works</h2>
+        <ol class="flow">
+          <li><h3>Send the invoice</h3><p>In your group, from the bot's private chat, or from the dashboard.</p></li>
+          <li><h3>Your client pays</h3><p>They tap Pay and use dollars or XLM. They don't need an Ally account.</p></li>
+          <li><h3>The money is locked</h3><p>It sits in your own contract. You can see it, but you can't take it yet.</p></li>
+          <li><h3>They release it</h3><p>The client approves the work. If they go quiet, you can collect it 7 days after they paid.</p></li>
+        </ol>
       </div>
 
-      <div class="card" style="margin-top:48px;text-align:center">
-        <h3 style="margin:0 0 8px">Try it in a minute, with test money</h3>
-        <p class="muted" style="margin:0 auto 16px">Create a vault, make an invoice, and pay it yourself from another tab.</p>
-        <button class="btn" onclick="document.getElementById('start-test').click()">Try it with a test wallet</button>
+      <div class="sec split">
+        <div>
+          <h2>Every invoice has its own address.</h2>
+          <p>Most payments arrive with no hint of what they were for. Ally gives each invoice its own Stellar address, so the payment itself says which one it belongs to. No memo, no screenshot.</p>
+          <p class="fine">Built on muxed contract addresses (CAP-84), new in Stellar's Bell upgrade.</p>
+        </div>
+        <div class="rows">
+          <div class="rows-cap">Three real test invoices, one contract</div>
+          <a href="/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=11"><span>#11 Winner</span><code>WBO2AV…ABOPHG</code><b>50 TUSD</b><i>Paid</i></a>
+          <a href="/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=7"><span>#7 Anthony</span><code>WBO2AV…AA4JLE</code><b>50 TUSD</b><i>Paid</i></a>
+          <a href="/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=5"><span>#5 Andrew</span><code>WBO2AV…AAVIJE</code><b>5 TUSD</b><i>Paid</i></a>
+        </div>
+      </div>
+
+      <div class="sec" id="who-for">
+        <h2>Who it's for</h2>
+        <div class="who">
+          <div><h3>Freelancers</h3><p>Know the money is there before you open Figma or write a line of code.</p></div>
+          <div><h3>Creators and bounty winners</h3><p>The project locks your pay in the group, so everyone sees it's real.</p></div>
+          <div><h3>Small sellers</h3><p>Stop checking for fake alerts. The bot messages you when money really lands.</p></div>
+        </div>
+      </div>
+
+      <div class="sec split">
+        <h2>Also inside</h2>
+        <dl class="also">
+          <div><dt>Naira prices</dt><dd>Every invoice shows its value in ₦ at today's rate.</dd></div>
+          <div><dt>Receipts</dt><dd>Clients get one they can save as a PDF, with links to each payment on Stellar.</dd></div>
+          <div><dt>Bank cash-out</dt><dd>Through a Stellar anchor. On testnet that's Stellar's own test anchor.</dd></div>
+          <div><dt>Your own contract</dt><dd>Nobody else can move the money in it, and that includes Ally.</dd></div>
+        </dl>
+      </div>
+
+      <div class="closing">
+        <div>
+          <h2>Try to cheat it.</h2>
+          <p>One click runs a whole deal on testnet, then makes eight attempts to steal or fake a payment. The contract refuses them all.</p>
+        </div>
+        <div class="btn-row">
+          <a class="btn big" href="/judge.html">Open judge mode</a>
+          <button class="btn big secondary" onclick="document.getElementById('start-test').click()">Start with a test wallet</button>
+        </div>
       </div>
     </section>
 
@@ -122,8 +166,9 @@
         <div class="card"><span class="label">Paid out</span><div id="s-out" class="stat-value">–</div></div>
       </div>
 
-      <div class="grid two">
-        <div class="card">
+      <div class="dash">
+        <div class="col">
+        <div class="card a-inv">
           <div class="table-wrap">
             <table>
               <thead><tr><th>#</th><th>For</th><th class="num">Due</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead>
@@ -131,9 +176,15 @@
             </table>
           </div>
         </div>
-
-        <div class="grid">
-          <div class="card">
+        <div id="tg-card" class="card a-tg hide">
+            <h3>Telegram</h3>
+            <p class="muted" style="font-size:14px">Get a message the moment a client pays, on your phone.</p>
+            <a id="tg-link" class="btn secondary" target="_blank" rel="noopener">Get Telegram alerts</a>
+            <div id="tg-issuer" class="notice hide"></div>
+          </div>
+        </div>
+        <div class="col">
+        <div class="card a-new">
             <h3>New invoice</h3>
             <div id="inv-made" class="notice hide" style="margin-bottom:16px"></div>
             <form id="new-inv">
@@ -143,7 +194,7 @@
               <button class="btn" type="submit">Create invoice</button>
             </form>
           </div>
-          <div class="card">
+        <div class="card a-cash">
             <h3>Cash out</h3>
             <p id="co-text" class="muted" style="font-size:14px">Move money from your vault to your wallet.</p>
             <div class="inline"><input id="out-amount" inputmode="decimal" placeholder="Amount" /><button id="cashout" class="btn secondary">Send</button></div>
@@ -151,17 +202,11 @@
             <ol id="co-steps" class="steps hide" style="margin-top:16px;font-size:14px"></ol>
             <p class="muted" style="font-size:13px;margin:12px 0 0">Wallet balance: <span id="w-balance" class="mono">–</span> <span class="tok">TUSD</span></p>
           </div>
-          <div id="tg-card" class="card hide">
-            <h3>Telegram</h3>
-            <p class="muted" style="font-size:14px">Get a message the moment a client pays, on your phone.</p>
-            <a id="tg-link" class="btn secondary" target="_blank" rel="noopener">Get Telegram alerts</a>
-            <div id="tg-issuer" class="notice hide"></div>
-          </div>
-          <div class="card">
+        </div>
+        <div class="card a-act">
             <h3>Activity</h3>
             <ul id="log" class="log"><li class="muted">Nothing yet.</li></ul>
           </div>
-        </div>
       </div>
     </section>
   </main>

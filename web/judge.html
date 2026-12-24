@@ -10,7 +10,7 @@
   <nav class="top">
     <a class="logo" href="/"><span class="logo-mark"></span>Ally</a>
     <div class="nav-links">
-      <a href="/#how">How it works</a>
+      <a href="/#steps">How it works</a>
       <a href="/pay.html">Pay an invoice</a>
       <a href="/">Get paid</a>
       <a href="/judge.html">Judge mode</a>
@@ -19,7 +19,7 @@
   </nav>
   <main style="max-width:860px">
     <span class="label"><span class="dot"></span>Judge mode</span>
-    <h1 style="margin:16px 0 14px;font-size:clamp(34px,5vw,52px)">The whole of Ally, <em>in one click.</em></h1>
+    <h1 style="margin:16px 0 14px;font-size:clamp(34px,5vw,52px)">The whole of Ally, in one click.</h1>
     <p class="muted">This runs a full invoice on Stellar testnet with fresh test wallets: a freelancer's vault, a client paying to the invoice's own <span class="mono">W…</span> address, automatic matching, a one-tap payment, <strong>eight attempts to cheat that the contract refuses</strong>, and an escrow payment the client releases. Every step links to its transaction. It takes about two minutes, uses only test money, and needs nothing installed.</p>
     <div class="btn-row" style="margin:22px 0 30px">
       <button id="run" class="btn">Run the demo</button>
@@ -27,15 +27,15 @@
     </div>
 
     <div class="card">
-      <span class="label">Part 1 · Getting paid</span>
+      <h3>Part 1: getting paid</h3>
       <ol id="flow" class="jlist"><li class="muted" style="display:block">7 steps: wallets → vault → invoice → test dollars → pay to the W-address → automatic match → one-tap payment.</li></ol>
     </div>
     <div class="card" style="margin-top:16px">
-      <span class="label">Part 2 · Try to cheat (each one is refused by the contract)</span>
+      <h3>Part 2: try to cheat (each one is refused by the contract)</h3>
       <ol id="cheat" class="jlist"><li class="muted" style="display:block">Count a payment twice · fake a payment · a stranger records or withdraws · pay a cancelled invoice · the Telegram bot moves money.</li></ol>
     </div>
     <div class="card" style="margin-top:16px">
-      <span class="label">Part 3 · Escrow: hold until the client approves</span>
+      <h3>Part 3: hold the money until the client approves</h3>
       <ol id="escrow" class="jlist"><li class="muted" style="display:block">A held invoice: the client pays, the freelancer can't withdraw it, the client releases it, then it can be cashed out.</li></ol>
     </div>
     <div id="done" class="card hide" style="margin-top:16px">
