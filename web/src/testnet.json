@@ -4,7 +4,7 @@
   "friendbot": "https://friendbot.stellar.org",
   "passphrase": "Test SDF Network ; September 2015",
   "explorer": "https://stellar.expert/explorer/testnet",
-  "wasmHash": "83d5e6b0b3352ce122278be8fdf06f1fffe0bff4f32efee4fda82250af440e7a",
+  "wasmHash": "c28b8064e832cb63435a437010a7a6167f6cd641ff6895d3b97a93d4c8bb2938",
   "token": {
     "code": "TUSD",
     "issuer": "GCNN2SX2G263PYBOXS3L7EAXRTVP4BDJR566VFLCEHZHWJ75B7COJQUN",
