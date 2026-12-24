@@ -279,9 +279,9 @@ html, body { overflow-x: clip; }
 .band h2 { font-size: clamp(30px, 3.6vw, 48px); }
 .band p { font-size: 17px; max-width: 500px; }
 .band .btn-row { margin-top: 26px; }
-.band blockquote { margin: 0; }
-.band blockquote p { font-size: clamp(20px, 2vw, 26px); line-height: 1.32; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 14px; }
-.band blockquote footer { font-size: 15px; }
+.shot { margin: 0; justify-self: end; max-width: 420px; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 20px; }
+.shot figcaption { font-size: 14.5px; margin-top: 12px; }
 .btn.dark { background: var(--on-accent); color: var(--ink); }
 .btn.line { background: transparent; color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--on-accent); }
 .sec { margin-top: 112px; scroll-margin-top: 88px; }
@@ -315,6 +315,7 @@ html, body { overflow-x: clip; }
   .hero, .band, .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .flow { grid-template-columns: 1fr 1fr; }
   .closing { flex-direction: column; align-items: flex-start; }
+  .shot { justify-self: start; }
 }
 @media (max-width: 640px) {
   .hero { padding: 16px 0 48px; }

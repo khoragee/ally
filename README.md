@@ -61,6 +61,12 @@ Ten people tested on their own phones (Dec 18–21) and nine paid their invoice 
 | Anthony | [#7 · 50 TUSD](https://useallya.vercel.app/receipt.html?v=CBO2AVZCDV2J6RPULB6PGKFBX62AK5GTHROOJZSRE2CPXZ4GM2O45AKS&i=7) | Paid for a LinkedIn banner. |
 | Daniel | – | Tested and agreed to be listed. |
 
+**Their own words and screens** (cropped from our WhatsApp chats, shared with permission):
+
+| Winner: would you use it? | Andrew: which button next? | Andrew: paid | Beckham: his receipt |
+|---|---|---|---|
+| <img src="docs/testers/winner.png" width="260" alt="Winner: Yes I will use it because it is easy to operate, payment is fast and easy to make" /> | <img src="docs/testers/andrew-asks.png" width="230" alt="Andrew asks: I go click use a test wallet Abi? Which one I go click next?" /> | <img src="docs/testers/andrew-paid.png" width="190" alt="Andrew's paid screen, and his question: Na here e end Abi?" /> | <img src="docs/testers/beckham-receipt.png" width="190" alt="Beckham's receipt for invoice 3, 5 TUSD, paid" /> |
+
 What we changed because of them:
 
 - **Numbered steps on the pay page** ("1 · Get 500 test dollars", "2 · Pay now") and a clear "You're all done" screen, after Andrew's questions.
