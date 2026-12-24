@@ -19,6 +19,7 @@ RPC_URL = "https://soroban-testnet.stellar.org"
 NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"
 EXPLORER = "https://stellar.expert/explorer/testnet"
 APP_URL = "https://useallya.vercel.app"
+BOT_USERNAME = "useallypaybot"
 # Any existing testnet account; only used as the source of read-only simulations.
 READ_ACCOUNT = "GCNN2SX2G263PYBOXS3L7EAXRTVP4BDJR566VFLCEHZHWJ75B7COJQUN"
 # Testnet "test dollars" (TUSD). FAUCET_SECRET (a secret) signs for this issuer.

@@ -30,7 +30,15 @@ export default {
         return new Response("forbidden", { status: 403 });
       }
       const update = await req.json().catch(() => null);
-      if (update) await onUpdate(update, env).catch((e) => console.error("update", e));
+      if (update) {
+        await onUpdate(update, env).catch(async (e) => {
+          console.error("update", e);
+          const m = update.message;
+          if (m && ["invoice", "hold"].includes(parseCommand(m.text).cmd)) {
+            await send(env, m.chat.id, "Something went wrong. Check your dashboard before trying again, in case the invoice was created.").catch(() => {});
+          }
+        });
+      }
       return new Response("ok");
     }
     if (["/faucet", "/market", "/notify"].includes(url.pathname)) {
@@ -219,8 +227,10 @@ async function onGroup(env, msg, cmd, vault) {
     return reply([
       "Hi! I keep deals in this chat honest.",
       "",
-      "Seller: /invoice 50 Logo design",
-      "Client: tap Pay. The money is locked, and everyone here sees it.",
+      "To bill a client, send:",
+      `/invoice${at(env)} 50 Logo design`,
+      "",
+      "The client taps Pay. The money is locked, and everyone here sees it.",
       "When the work is delivered, the client taps Release.",
       "",
       `Sellers need a vault first: ${env.APP_URL}`,
@@ -248,6 +258,9 @@ async function onGroup(env, msg, cmd, vault) {
   });
 }
 
+// In a group Telegram only delivers a bare /invoice to the bot that spoke last, so a
+// command there must name the bot: /invoice@useallypaybot.
+const at = (env) => (env.BOT_USERNAME ? `@${env.BOT_USERNAME}` : "");
 const replyTo = (msg) => ({
   reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
   ...(msg.is_topic_message ? { message_thread_id: msg.message_thread_id } : {}),
@@ -351,7 +364,7 @@ async function onInvoice(env, { user, text, holdDays, say, setup = say, created 
       "",
       `Approve here (sign with your vault's wallet): ${env.APP_URL}/?approve=${me}`,
       "",
-      "Then send your /invoice command again.",
+      `Then send your command again. In a group, use /invoice${at(env)} so it always reaches me.`,
     ].join("\n"));
   }
   await ensureFunded(env, me);

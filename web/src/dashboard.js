@@ -113,7 +113,7 @@ async function issuerUi() {
   }
   if (current) {
     box.innerHTML = `✓ Telegram can create invoices: send <span class="mono">/invoice 10 Logo design</span> to the bot.<br /><br />
-      <strong>Working with a client in a group?</strong> Add the bot there and send the same command. The client pays from the chat, the money is held, and everyone sees one live card.
+      <strong>Working with a client in a group?</strong> Add the bot there and send <span class="mono">/invoice@${TELEGRAM_BOT} 50 Logo design</span>. The client pays from the chat, the money is held, and everyone sees one live card.
       <div class="btn-row" style="margin-top:10px"><a class="btn small" href="https://t.me/${TELEGRAM_BOT}?startgroup=deal" target="_blank" rel="noopener">Add to a group</a><button id="iss-off" class="btn ghost small">Turn off</button></div>`;
     $("#iss-off").onclick = (e) => busy(e.currentTarget, async () => {
       const r = await setIssuer(wallet, vault.id, null);

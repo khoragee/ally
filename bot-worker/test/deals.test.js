@@ -216,3 +216,15 @@ test("dealState and parseNotify", () => {
   assert.equal(parseNotify({ vault: VAULT, invoice: "0" }), null);
   assert.deepEqual(parseNotify({ vault: VAULT, invoice: 3 }), { vault: VAULT, invoice: "3" });
 });
+
+test("a crash while creating an invoice is reported, not swallowed", async () => {
+  const w = world();
+  await allowSeller(w);
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (JSON.parse(init.body).method === "sendTransaction") throw new Error("network down");
+    return real(url, init);
+  };
+  await w.say("/invoice 50 Logo");
+  assert.match(w.last().text, /Something went wrong/);
+});

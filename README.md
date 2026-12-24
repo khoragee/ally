@@ -93,7 +93,7 @@ What we changed because of them:
 
 Many small jobs are agreed in a Telegram group: a designer and a client, or an influencer, a project and a manager. Payment is where it breaks down: "sent", a screenshot, and nobody is sure. With the Ally bot in the group:
 
-1. The seller sends `/invoice 50 Logo design`. The bot posts one card with a **Pay** button.
+1. The seller sends `/invoice@useallypaybot 50 Logo design` (naming the bot matters when the group has other bots: Telegram gives a bare command only to the bot that spoke last). The bot posts one card with a **Pay** button.
 2. The client pays from the chat. The card changes to **Held: 50 TUSD**, so the seller can start knowing the money is there.
 3. The work is delivered and the client taps **Release**. The card changes to **Released**.
 
