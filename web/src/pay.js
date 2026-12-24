@@ -2,7 +2,7 @@ import "./style.css";
 import QRCode from "qrcode";
 import { contractUrl, ensureTrustline, faucet, fromUnits, invoiceAddress, server, short, toUnits, tokenBalance, txUrl, vaultToken } from "./net.js";
 import { connect, lastKind, walletLabel } from "./wallet.js";
-import { getEscrow, getInvoice, incomingTransfers, payDirect, releaseEscrow } from "./vault.js";
+import { getEscrow, getInvoice, incomingTransfers, notifyBot, payDirect, releaseEscrow } from "./vault.js";
 import { anchorInfo, authenticate, limits, openForm, startDeposit, waitFor } from "./anchor.js";
 import { $, busy, copy, statusOf, toast } from "./ui.js";
 import { ngn, ngnRate } from "./fx.js";
@@ -74,10 +74,11 @@ function renderEscrow() {
   } else if (escrow.held > 0n) {
     box.innerHTML = `<span class="label"><span class="dot warn"></span>Escrow · money held</span>
       <h3 style="margin:10px 0 6px">${fromUnits(escrow.held)} ${token?.code || ""} is locked in the freelancer's vault</h3>
-      <p class="muted" style="margin:0 0 14px">They can see it's there but can't withdraw it until ${isPayer ? "you release it" : "the client releases it"}. If nobody does, it releases automatically on <span class="mono">${when}</span>. If something goes wrong, the freelancer can refund it, only to the wallet that paid.</p>
+      <p class="muted" style="margin:0 0 14px">They can see it's there but can't withdraw it until ${isPayer ? "you release it" : "the client releases it"}. If that never happens, the freelancer can collect it from <span class="mono">${when}</span>. If something goes wrong, the freelancer can refund it, only to the wallet that paid.</p>
       ${isPayer ? `<button id="esc-release" class="btn">Work received · Release payment</button>` : ""}`;
     $("#esc-release")?.addEventListener("click", (e) => busy(e.currentTarget, async () => {
       const r = await releaseEscrow(wallet, vaultId, id);
+      notifyBot(vaultId, id);
       toast("Released. The freelancer has been paid.");
       $("#i-pending").classList.remove("hide");
       $("#i-pending").innerHTML = `Payment released. <a href="${txUrl(r.hash)}" target="_blank" rel="noopener">View on Stellar ↗</a>`;
@@ -85,7 +86,7 @@ function renderEscrow() {
     }));
   } else {
     box.innerHTML = `<span class="label"><span class="dot warn"></span>Escrow · protected payment</span>
-      <p class="muted" style="margin:8px 0 0">Your payment will be <strong>held</strong> in the freelancer's vault, not sent to them, until you tap <strong>Release</strong> once the work is delivered (or automatically ${escrow.holdDays} days after you pay). Pay with Option 1 on this page.</p>`;
+      <p class="muted" style="margin:8px 0 0">Your payment will be <strong>held</strong> in the freelancer's vault, not sent to them, until you tap <strong>Release</strong> once the work is delivered. If you never do, the freelancer can collect it ${escrow.holdDays} days after you pay. Pay with Option 1 on this page.</p>`;
   }
 }
 
@@ -226,6 +227,7 @@ $("#p-pay").onclick = (e) => busy(e.currentTarget, async () => {
     console.log("swap", txUrl(s.hash));
   }
   const r = await payDirect(wallet, vaultId, inv.id, units);
+  notifyBot(vaultId, id);
   toast(`Paid ${fromUnits(units)} ${token.code}`);
   const box = $("#i-pending");
   box.classList.remove("hide");

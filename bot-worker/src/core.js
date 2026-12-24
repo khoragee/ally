@@ -76,7 +76,20 @@ export function decodeInvoice(retvalB64) {
   };
 }
 
-export function paidText({ amount, invoice, invoiceId, direct, txHash, explorer, appUrl, code = "TUSD" }) {
+// Raw contract Escrow -> plain object, or null for a normal invoice.
+export function decodeEscrow(raw) {
+  if (!raw) return null;
+  return {
+    payer: raw.payer ?? null,
+    holdDays: Number(raw.hold_days),
+    releaseAt: Number(raw.release_at),
+    held: BigInt(raw.held),
+    released: raw.released === true,
+  };
+}
+
+export function paidText({ amount, invoice, invoiceId, direct, txHash, explorer, appUrl, escrow = null, code = "TUSD" }) {
+  const locked = escrow && !escrow.released && escrow.held > 0n;
   const net = invoice.paid - invoice.refunded;
   const due = invoice.amount - net;
   const state =
@@ -86,15 +99,18 @@ export function paidText({ amount, invoice, invoiceId, direct, txHash, explorer,
         ? "This invoice was cancelled: refund it from your dashboard."
         : `${fromUnits(net)} of ${fromUnits(invoice.amount)} paid, ${fromUnits(due > 0n ? due : 0n)} still due.`;
   return [
-    `💸 You got paid ${fromUnits(amount)} ${code}`,
+    locked ? `🔒 ${fromUnits(amount)} ${code} received and held` : `💸 You got paid ${fromUnits(amount)} ${code}`,
     `Invoice #${invoiceId}: ${invoice.label}`,
     state,
+    locked ? `Locked in your vault until the client releases it. You can collect it yourself from ${day(escrow.releaseAt)}.` : null,
     direct ? "Paid on the pay page." : "Sent to the invoice's own address.",
     "",
     `Transaction: ${explorer}/tx/${txHash}`,
     appUrl ? `Dashboard: ${appUrl}` : null,
   ].filter((l) => l !== null).join("\n");
 }
+
+export const day = (unix) => new Date(unix * 1000).toUTCString().slice(5, 16);
 
 export const shortVault = (v) => `${v.slice(0, 6)}…${v.slice(-4)}`;
 
@@ -103,7 +119,7 @@ export const shortVault = (v) => `${v.slice(0, 6)}…${v.slice(-4)}`;
 
 // "/invoice 10 Logo design" -> { units: 100000000n, label: "Logo design" } or { error }.
 export function parseInvoice(text) {
-  const m = String(text || "").trim().match(/^\/invoice(?:@\w+)?\s+([0-9]+(?:\.[0-9]{1,7})?)\s+(.+)$/is);
+  const m = String(text || "").trim().match(/^\/(?:invoice|hold)(?:@\w+)?\s+([0-9]+(?:\.[0-9]{1,7})?)\s+(.+)$/is);
   if (!m) return { error: "Send it like this:\n/invoice 10 Logo design\n(amount, then what it's for)" };
   const [w, f = ""] = m[1].split(".");
   const units = BigInt(w) * 10_000_000n + BigInt((f + "0000000").slice(0, 7));
@@ -113,27 +129,32 @@ export function parseInvoice(text) {
   return { units, label };
 }
 
-// One signing key per (vault, chat), derived from a worker secret. The vault owner
-// approves it once with set_issuer; it can only create invoices, never move money.
+// One signing key per (vault, Telegram user), derived from a worker secret. The vault
+// owner approves it once with set_issuer; it can only create invoices, never move money.
+// (In a private chat Telegram's chat id IS the user id, so one approval covers the
+// private chat and every group, and nobody else in a group can bill for the vault.)
 export async function issuerKeypair(secret, vault, chat) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const seed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`ally-issuer:${vault}:${chat}`));
   return Keypair.fromRawEd25519Seed(Buffer.from(seed));
 }
 
-export function issueArgs(issuer, units, label) {
+export function issueArgs(issuer, units, label, holdDays = 0) {
   const { Address } = StellarExtra;
-  return [new Address(issuer).toScVal(), nativeToScVal(units, { type: "i128" }), nativeToScVal(label, { type: "string" })];
+  const args = [new Address(issuer).toScVal(), nativeToScVal(units, { type: "i128" }), nativeToScVal(label, { type: "string" })];
+  if (holdDays) args.push(nativeToScVal(holdDays, { type: "u32" }));
+  return args;
 }
 
 // Build the issue_invoice call. Pass `sim` (a simulateTransaction result) to get
 // the final, fee-and-footprint-complete transaction; without it, the one to simulate.
-export function issueTx({ source, seq, passphrase, vault, units, label, sim }) {
-  const args = issueArgs(source, units, label);
+export function issueTx({ source, seq, passphrase, vault, units, label, holdDays = 0, sim }) {
+  const args = issueArgs(source, units, label, holdDays);
+  const fn = holdDays ? "issue_held_invoice" : "issue_invoice";
   const account = new Account(source, String(seq));
   if (!sim) {
     return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: passphrase })
-      .addOperation(Operation.invokeContractFunction({ contract: vault, function: "issue_invoice", args }))
+      .addOperation(Operation.invokeContractFunction({ contract: vault, function: fn, args }))
       .setTimeout(60)
       .build();
   }
@@ -141,7 +162,7 @@ export function issueTx({ source, seq, passphrase, vault, units, label, sim }) {
   const fee = Math.ceil((Number(BASE_FEE) + Number(sim.minResourceFee)) * 1.25);
   return new TransactionBuilder(account, { fee: String(fee), networkPassphrase: passphrase })
     .setSorobanData(xdr.SorobanTransactionData.fromXDR(sim.transactionData, "base64"))
-    .addOperation(Operation.invokeContractFunction({ contract: vault, function: "issue_invoice", args, auth }))
+    .addOperation(Operation.invokeContractFunction({ contract: vault, function: fn, args, auth }))
     .setTimeout(60)
     .build();
 }
@@ -157,16 +178,91 @@ export function seqFromEntries(result) {
   return xdr.LedgerEntryData.fromXDR(e.xdr, "base64").account().seqNum().toString();
 }
 
-export function invoiceCreatedText({ id, units, label, code, payUrl }) {
+export function invoiceCreatedText({ id, units, label, code, payUrl, holdDays = 0 }) {
   return [
     `🧾 Invoice #${id} created`,
     `${label} · ${fromUnits(units)} ${code}`,
+    holdDays ? `🔒 The money will be held until the client releases it, or you collect it ${holdDays} days after payment.` : null,
     "",
     "Send this pay link to your client:",
     payUrl,
     "",
     "I'll message you here the moment it's paid.",
-  ].join("\n");
+  ].filter((l) => l !== null).join("\n");
+}
+
+// ---------- deals in a Telegram group ----------
+
+// Where a deal stands, read only from the contract (never from what someone typed).
+export function dealState(invoice, escrow) {
+  const net = invoice.paid - invoice.refunded;
+  if (invoice.status === "Cancelled") return "cancelled";
+  if (invoice.paid > 0n && net <= 0n) return "refunded";
+  if (escrow?.released) return "released";
+  if (net <= 0n) return "unpaid";
+  if (escrow) return escrow.held >= invoice.amount ? "held" : "part-held";
+  return invoice.status === "Paid" ? "paid" : "part-paid";
+}
+// Changes when the card needs redrawing (state, or the amount behind it).
+export const dealKey = (invoice, escrow) => `${dealState(invoice, escrow)}:${invoice.paid - invoice.refunded}`;
+export const dealDone = (state) => ["released", "paid", "refunded", "cancelled"].includes(state);
+
+// The live card posted in the group: { text, button: { text, url } }.
+export function dealCard({ id, invoice, escrow, code, by, payUrl, receiptUrl }) {
+  const amt = (u) => `${fromUnits(u)} ${code}`;
+  const net = invoice.paid - invoice.refunded;
+  const state = dealState(invoice, escrow);
+  const status = {
+    unpaid: ["⚪ Unpaid", escrow
+      ? `When it's paid, the money is locked until the client releases it. If they never do, the seller can collect it ${escrow.holdDays} days after payment.`
+      : null],
+    "part-paid": [`🟡 ${amt(net)} of ${amt(invoice.amount)} paid`, null],
+    "part-held": [`🟡 ${amt(net)} of ${amt(invoice.amount)} paid and held`, null],
+    held: [`🔒 Held: ${amt(net)}`, `The money is really there. The client releases it once the work is delivered. The seller can collect it from ${escrow ? day(escrow.releaseAt) : ""} if they don't.`],
+    released: [`✅ Released: ${amt(net)}`, "The seller has been paid."],
+    paid: [`✅ Paid: ${amt(net)}`, null],
+    refunded: ["↩️ Refunded to the client", null],
+    cancelled: ["🚫 Cancelled. Don't pay this invoice.", null],
+  }[state];
+  const button = {
+    unpaid: { text: `Pay ${amt(invoice.amount)}`, url: payUrl },
+    "part-paid": { text: `Pay the remaining ${amt(invoice.amount - net)}`, url: payUrl },
+    "part-held": { text: `Pay the remaining ${amt(invoice.amount - net)}`, url: payUrl },
+    held: { text: "Client: release payment", url: payUrl },
+    released: { text: "Receipt", url: receiptUrl },
+    paid: { text: "Receipt", url: receiptUrl },
+    refunded: { text: "Receipt", url: receiptUrl },
+    cancelled: null,
+  }[state];
+  const text = [
+    `🧾 ${invoice.label}`,
+    `${amt(invoice.amount)} · Invoice #${id}${by ? ` · from ${by}` : ""}`,
+    "",
+    status[0],
+    status[1],
+  ].filter((l) => l !== null && l !== undefined).join("\n");
+  return { text, button };
+}
+
+// Short message under the card, because Telegram doesn't notify people about edits.
+export function dealUpdateText({ invoice, escrow, code }) {
+  const net = `${fromUnits(invoice.paid - invoice.refunded)} ${code}`;
+  return {
+    held: `🔒 ${net} is locked for "${invoice.label}". The work can start.`,
+    "part-held": `🟡 ${net} is locked for "${invoice.label}", not the full amount yet.`,
+    released: `✅ ${net} released for "${invoice.label}". Deal done.`,
+    paid: `✅ ${net} paid for "${invoice.label}".`,
+    "part-paid": `🟡 ${net} paid for "${invoice.label}", not the full amount yet.`,
+    refunded: `↩️ "${invoice.label}" was refunded to the client.`,
+    cancelled: `🚫 "${invoice.label}" was cancelled. Don't pay it.`,
+  }[dealState(invoice, escrow)] || null;
+}
+
+export function parseNotify(body) {
+  const vault = String(body?.vault || "");
+  const invoice = String(body?.invoice || "");
+  if (!StrKey.isValidContract(vault) || !/^[1-9]\d{0,17}$/.test(invoice)) return null;
+  return { vault, invoice };
 }
 
 // ---------- testnet faucet (the TUSD issuer's signing key stays in this worker) ----------

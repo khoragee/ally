@@ -8,7 +8,8 @@ Ally gives every invoice its own deposit address, but all the money lands in one
 A client pays in one tap on the invoice's pay page (with Varial, LOBSTR, xBull or any wallet in
 Stellar Wallets Kit), or sends to the invoice's own address from a wallet that supports W-addresses.
 Ally reads which invoice it was for, credits it on-chain and sends the freelancer a "you got paid"
-alert on Telegram. Also: invoices from Telegram, pay with XLM, Naira prices, receipts, escrow
+alert on Telegram. In a Telegram group, a deal becomes one live card that everyone sees: Unpaid, Held,
+Released. Also: pay with XLM, Naira prices, receipts, escrow
 ("hold until approved") and cash-out to a bank through a Stellar anchor.
 
 Built for **Stellar Hacks: Full Orbit** (Dec 2026) on the **Bell upgrade (Protocol 30)**, which added
@@ -70,7 +71,7 @@ What we changed because of them:
 
 | Part | Status |
 | --- | --- |
-| Vault contract | Done. 11 unit tests (`cargo test`). |
+| Vault contract | Done. 20 unit tests (`cargo test`). |
 | W-address encoding, event decoding, alert text | Done. 9 offline tests (`npm test`). |
 | Reconciler (`getEvents` poller + `record_payment`) | Done; runs in the demo. |
 | Telegram alerts | Done (`bot-worker/`, Cloudflare Workers). Holds no keys: watches each subscribed vault's `payment_credited` events and messages the owner. Subscribe from the dashboard's "Get Telegram alerts" button. |
@@ -79,7 +80,8 @@ What we changed because of them:
 | Web app (dashboard + pay page) | Done (`web/`). Test wallet in the browser or Varial. The vault owner is also its reconciler, so the dashboard matches W-address payments itself; no server needed. |
 | Currencies | Each vault picks one at creation: **TUSD** (in-app faucet, for quick testing) or **testnet USDC**. Payers add test USDC through Stellar's test anchor (SEP-24 deposit), the same partner that handles the cash-out. |
 | Bank cash-out (SEP-10 + SEP-24) | Done for USDC vaults (`web/src/anchor.js`): vault → wallet, sign in to the anchor, the anchor's own form, send with memo, track until paid. On testnet the anchor is Stellar's `testanchor.stellar.org`; on mainnet it would be a licensed Naira anchor. **Verified live on testnet (Dec 18):** 5 USDC vault → wallet → anchor, paid out 4.5 after the anchor's fee. |
-| Invoices from Telegram (`/invoice 10 Logo design`) | Done. **Verified live on testnet (Dec 18):** approved once, then `/invoice 10 church design` created invoice #1 with a pay link. The owner approves a per-chat bot key once (`set_issuer`); that key can only call `issue_invoice`, never move money. Needs vaults created with the Dec 18 contract code. |
+| Invoices from Telegram (`/invoice 10 Logo design`) | Done. **Verified live on testnet (Dec 18):** approved once, then `/invoice 10 church design` created invoice #1 with a pay link. The owner approves one bot key once (`set_issuer`), derived for their Telegram user and vault; that key can only create invoices, never move money. Needs vaults created with the Dec 18 contract code. |
+| Deals in a Telegram group | Built Dec 24, covered by offline tests against a fake chain (`bot-worker/test/deals.test.js`). **Not tested in a real group yet.** See *Deals in a Telegram group* below. Needs vaults created with the Dec 24 contract code. |
 | Pay with XLM (path payments) | Done. **Verified live on testnet (Dec 18):** XLM → 10 TUSD swap, then the invoice was paid in full. The pay page quotes XLM → invoice currency on Stellar's built-in exchange (Horizon `/paths/strict-receive`), swaps with max 2% slippage, then pays. On testnet the TUSD issuer keeps a standing offer so a market always exists. |
 | Naira price + receipts | Done. **Verified live on testnet (Dec 18):** receipt for invoice #1 shows ≈ ₦13,863 and the payment with its transaction link. ₦ equivalents use a live USD→NGN rate (open.er-api.com, display only). `receipt.html` shows the invoice and every payment with its Stellar transaction; "Save as PDF" prints it. |
 | Escrow: "hold until approved" | Done. **Verified live on testnet (Dec 21)**, in the app and in judge mode. Asked for by a tester ("secure the payment"). See *Escrow* below. Needs vaults created with the Dec 21 contract code. |
@@ -87,13 +89,30 @@ What we changed because of them:
 | Passkey wallet | Not built yet. |
 | Yield on idle funds (Blend) | Not built yet. |
 
+## Deals in a Telegram group
+
+Many small jobs are agreed in a Telegram group: a designer and a client, or an influencer, a project and a manager. Payment is where it breaks down: "sent", a screenshot, and nobody is sure. With the Ally bot in the group:
+
+1. The seller sends `/invoice 50 Logo design`. The bot posts one card with a **Pay** button.
+2. The client pays from the chat. The card changes to **Held: 50 TUSD**, so the seller can start knowing the money is there.
+3. The work is delivered and the client taps **Release**. The card changes to **Released**.
+
+What keeps it honest:
+
+- **The card is read from the contract.** The pay page only tells the bot "look at invoice #1 again" (`POST /notify`). A fake request can't change a card.
+- **Only the vault's owner can bill.** The bot's key is derived from the sender's Telegram user id, and the contract accepts only the key the owner approved. Anonymous admins are refused.
+- **The bot can't touch the money.** `issue_held_invoice` is one of the two calls its key can make.
+- **A group sees only its own deals,** never the seller's other payments.
+
+Honest limits: the bot doesn't judge disputes (see below), and people should check the name is **@useallypaybot**, since anyone can make a lookalike bot. Pay links also work in WhatsApp, but the live card is Telegram only.
+
 ## Escrow ("hold until approved")
 
 A tester asked for a way to "secure the payment". New clients and freelancers often don't trust each other: the client fears paying for work that never comes, and the freelancer fears starting without proof the money exists. A held invoice fixes both:
 
 1. The freelancer ticks **Hold until the client approves** when creating the invoice.
 2. The client pays on the pay page. The money is locked in the freelancer's vault: they can see it, but `payout` refuses to touch it (`FundsHeld`).
-3. When the work arrives, the client taps **Release**. If nobody does, anyone can release it after the hold period (7 days), so the freelancer is never stuck.
+3. When the work arrives, the client taps **Release**. If the client never does, the contract lets anyone release it after the hold period (7 days): the freelancer taps **Collect** on the dashboard, so they are never stuck.
 4. Until then the freelancer can refund it, but **only to the wallet that paid** (`NotPayer` otherwise).
 
 Honest limits:
@@ -107,7 +126,7 @@ Contract tests: `held_payment_cannot_be_paid_out_until_released`, `unheld_money_
 
 ## Running on mainnet
 
-A small pilot with real Circle USDC on Stellar mainnet (Dec 22), using the same contract code as testnet (`83d5e6b0…0e7a`):
+A small pilot with real Circle USDC on Stellar mainnet (Dec 22), using the contract code testnet had that day (`83d5e6b0…0e7a`; testnet has since gained `issue_held_invoice`):
 
 | Step | Transaction |
 |---|---|

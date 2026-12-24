@@ -191,22 +191,7 @@ impl AllyVault {
     /// payment. Until then the owner can only refund them to the payer.
     pub fn create_held_invoice(env: Env, amount: i128, label: String, hold_days: u32) -> u64 {
         Self::owner(env.clone()).require_auth();
-        if hold_days == 0 || hold_days > 90 {
-            panic_with_error!(&env, Error::InvalidHoldDays);
-        }
-        let id = new_invoice(&env, amount, label);
-        write_escrow(
-            &env,
-            id,
-            &Escrow {
-                payer: None,
-                hold_days,
-                release_at: 0,
-                held: 0,
-                released: false,
-            },
-        );
-        id
+        new_held_invoice(&env, amount, label, hold_days)
     }
 
     /// Release a held invoice's money to the vault owner. The payer can do it
@@ -243,15 +228,25 @@ impl AllyVault {
     /// Create an invoice as the vault's issuer: a key the owner allowed to
     /// create invoices only (e.g. the Ally Telegram bot). It can't move money.
     pub fn issue_invoice(env: Env, issuer: Address, amount: i128, label: String) -> u64 {
-        issuer.require_auth();
-        let allowed: Option<Address> = env.storage().instance().get(&DataKey::Issuer);
-        if allowed != Some(issuer) {
-            panic_with_error!(&env, Error::NotIssuer);
-        }
+        check_issuer(&env, &issuer);
         new_invoice(&env, amount, label)
     }
 
-    /// Owner sets (or clears, with None) the one key allowed to call `issue_invoice`.
+    /// Like `issue_invoice`, but "hold until approved". Used for deals made in
+    /// a Telegram group. The issuer still can't release, refund or move money.
+    pub fn issue_held_invoice(
+        env: Env,
+        issuer: Address,
+        amount: i128,
+        label: String,
+        hold_days: u32,
+    ) -> u64 {
+        check_issuer(&env, &issuer);
+        new_held_invoice(&env, amount, label, hold_days)
+    }
+
+    /// Owner sets (or clears, with None) the one key allowed to call
+    /// `issue_invoice` and `issue_held_invoice`.
     pub fn set_issuer(env: Env, issuer: Option<Address>) {
         Self::owner(env.clone()).require_auth();
         let s = env.storage().instance();
@@ -569,6 +564,33 @@ fn new_invoice(env: &Env, amount: i128, label: String) -> u64 {
     bump_instance(env);
     InvoiceCreated { id, amount, label }.publish(env);
     id
+}
+
+fn new_held_invoice(env: &Env, amount: i128, label: String, hold_days: u32) -> u64 {
+    if hold_days == 0 || hold_days > 90 {
+        panic_with_error!(env, Error::InvalidHoldDays);
+    }
+    let id = new_invoice(env, amount, label);
+    write_escrow(
+        env,
+        id,
+        &Escrow {
+            payer: None,
+            hold_days,
+            release_at: 0,
+            held: 0,
+            released: false,
+        },
+    );
+    id
+}
+
+fn check_issuer(env: &Env, issuer: &Address) {
+    issuer.require_auth();
+    let allowed: Option<Address> = env.storage().instance().get(&DataKey::Issuer);
+    if allowed.as_ref() != Some(issuer) {
+        panic_with_error!(env, Error::NotIssuer);
+    }
 }
 
 fn read_escrow(env: &Env, id: u64) -> Option<Escrow> {

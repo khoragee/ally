@@ -71,7 +71,7 @@
 
       <span class="label" style="display:block;margin-top:64px">What you get</span>
       <div class="grid three" style="margin-top:18px">
-        <div class="card"><h3>Invoices from Telegram</h3><p class="muted">Send <span class="mono">/invoice 10 Logo design</span> to the Ally bot and get a pay link back.</p></div>
+        <div class="card"><h3>Deals in your Telegram group</h3><p class="muted">Send <span class="mono">/invoice 50 Logo design</span> in the group. The client pays from the chat, and everyone sees one live card: Unpaid, Held, Released.</p></div>
         <div class="card"><h3>Pay with anything</h3><p class="muted">Clients pay in dollars, or with XLM: Stellar's built-in exchange converts it on the way in.</p></div>
         <div class="card"><h3>Receipts and Naira prices</h3><p class="muted">Every invoice shows its ₦ value, and payers get a receipt they can save as a PDF.</p></div>
         <div class="card"><h3>Cash out to your bank</h3><p class="muted">Move money to a Stellar anchor that pays out to a bank. On testnet that's Stellar's test anchor.</p></div>
@@ -139,7 +139,7 @@
             <form id="new-inv">
               <label class="field"><span>What it's for</span><input id="inv-label" maxlength="80" placeholder="Logo design for Acme" required /></label>
               <label class="field"><span>Amount (<span class="tok">TUSD</span>)</span><input id="inv-amount" inputmode="decimal" placeholder="150" required /><span id="inv-ngn" class="ngn" style="display:block;margin-top:6px"></span></label>
-              <label class="check" id="hold-row"><input type="checkbox" id="inv-hold" /> <span><strong>Hold until the client approves</strong> (escrow). The client's money stays locked in your vault until they tap Release, or 7 days after they pay. Builds trust with new clients.</span></label>
+              <label class="check" id="hold-row"><input type="checkbox" id="inv-hold" /> <span><strong>Hold until the client approves</strong> (escrow). The client's money stays locked in your vault until they tap Release. If they never do, you can collect it 7 days after they paid. Builds trust with new clients.</span></label>
               <button class="btn" type="submit">Create invoice</button>
             </form>
           </div>
@@ -152,7 +152,7 @@
             <p class="muted" style="font-size:13px;margin:12px 0 0">Wallet balance: <span id="w-balance" class="mono">–</span> <span class="tok">TUSD</span></p>
           </div>
           <div id="tg-card" class="card hide">
-            <h3>Telegram alerts</h3>
+            <h3>Telegram</h3>
             <p class="muted" style="font-size:14px">Get a message the moment a client pays, on your phone.</p>
             <a id="tg-link" class="btn secondary" target="_blank" rel="noopener">Get Telegram alerts</a>
             <div id="tg-issuer" class="notice hide"></div>

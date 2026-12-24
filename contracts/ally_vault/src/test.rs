@@ -452,3 +452,35 @@ fn held_invoices_refuse_w_address_credits_and_bad_hold_days() {
         e(Error::NothingHeld)
     );
 }
+
+#[test]
+fn issuer_can_create_held_invoices_but_not_touch_the_money() {
+    let (t, payer, _) = held_setup();
+    let bot = Address::generate(&t.env);
+    let text = label(&t.env, "Promo post");
+    assert_eq!(
+        t.client
+            .try_issue_held_invoice(&bot, &50, &text, &7)
+            .err()
+            .unwrap()
+            .unwrap(),
+        e(Error::NotIssuer)
+    );
+    t.client.set_issuer(&Some(bot.clone()));
+    assert_eq!(
+        t.client
+            .try_issue_held_invoice(&bot, &50, &text, &0)
+            .err()
+            .unwrap()
+            .unwrap(),
+        e(Error::InvalidHoldDays)
+    );
+    let id = t.client.issue_held_invoice(&bot, &50, &text, &7);
+    assert_eq!(t.env.auths()[0].0, bot);
+    t.client.pay(&payer, &id, &50);
+    assert_eq!(t.client.held(), 50);
+    // Before the deadline a release needs the payer's signature, not the bot's.
+    t.client.release(&id);
+    assert_eq!(t.env.auths()[0].0, payer);
+    assert_eq!(t.client.held(), 0);
+}

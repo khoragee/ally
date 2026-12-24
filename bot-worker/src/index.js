@@ -5,17 +5,22 @@
 //   subscribed vaults and messages their owners.
 // - POST /faucet and /market: the testnet TUSD faucet, signed with FAUCET_SECRET
 //   (a worker secret), so no signing key is in the public repo.
+// - Deals: /invoice in a group posts one card that follows the invoice on Stellar
+//   (Unpaid, Held, Released). POST /notify only says "look at this invoice again";
+//   the state always comes from the contract, so a fake request can't change a card.
 // - Storage: Workers KV. "subs" = { vault: [chatId, ...] }; "sent:<eventId>"
 //   marks alerts already sent (kept 2 days) so nothing is ever sent twice.
-import { Keypair } from "@stellar/stellar-base";
+import { Keypair, nativeToScVal } from "@stellar/stellar-base";
 import {
   accountKey, creditFilters, faucetTx, marketTx, parseFaucet, decodeCredit, decodeInvoice, decodeNative, invoiceCreatedText, invoiceReadTx, issueTx,
-  issuerKeypair, paidText, parseCommand, parseInvoice, readTx, seqFromEntries, shortVault,
+  dealCard, dealDone, dealKey, dealState, dealUpdateText, decodeEscrow, issuerKeypair, paidText, parseCommand, parseInvoice, parseNotify, readTx, seqFromEntries, shortVault,
 } from "./core.js";
 
 // How far back each run looks. Cron runs every minute (~12 ledgers); 40 ledgers
 // covers late or skipped runs. Duplicates are filtered by the "sent:" keys.
 const LOOKBACK_LEDGERS = 40;
+const HOLD_DAYS = 7;
+const DEAL_TTL = 60 * 86400; // keep a deal card's record for 60 days
 
 export default {
   async fetch(req, env) {
@@ -28,10 +33,15 @@ export default {
       if (update) await onUpdate(update, env).catch((e) => console.error("update", e));
       return new Response("ok");
     }
-    if (url.pathname === "/faucet" || url.pathname === "/market") {
+    if (["/faucet", "/market", "/notify"].includes(url.pathname)) {
       if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
       if (req.method !== "POST") return json(env, { ok: false, error: "POST only" }, 405);
       try {
+        if (url.pathname === "/notify") {
+          const p = parseNotify(await req.json().catch(() => ({})));
+          if (!p) return json(env, { ok: false, error: "vault and invoice are required" }, 400);
+          return json(env, { ok: true, updated: await refreshDeal(env, p.vault, p.invoice) });
+        }
         return url.pathname === "/faucet" ? await onFaucet(req, env) : await onMarket(env);
       } catch (e) {
         console.error(url.pathname, e);
@@ -54,6 +64,7 @@ export default {
         commands: [
           { command: "start", description: "Turn on payment alerts" },
           { command: "invoice", description: "Create an invoice: /invoice 10 Logo design" },
+          { command: "hold", description: "Invoice with the money held until approved: /hold 50 Logo" },
           { command: "status", description: "Show which vault you're watching" },
           { command: "stop", description: "Turn off alerts" },
         ],
@@ -68,8 +79,12 @@ export default {
     return Response.json({ ok: true, bot: "Ally alerts", vaults: Object.keys(subs).length });
   },
 
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
     ctx.waitUntil(checkPayments(env).catch((e) => console.error("check", e)));
+    // Safety net for deal cards when a /notify never arrived (every 3 minutes).
+    if (Math.floor((event?.scheduledTime || 0) / 60000) % 3 === 0) {
+      ctx.waitUntil(checkDeals(env).catch((e) => console.error("deals", e)));
+    }
   },
 };
 
@@ -91,6 +106,7 @@ async function onUpdate(update, env) {
   if (!msg?.text) return;
   const chat = msg.chat.id;
   const { cmd, vault } = parseCommand(msg.text);
+  if (msg.chat.type === "group" || msg.chat.type === "supergroup") return onGroup(env, msg, cmd, vault);
 
   if (cmd === "start" || cmd === "watch") {
     if (!vault) {
@@ -127,8 +143,10 @@ async function onUpdate(update, env) {
     const mine = Object.keys(subs).filter((v) => subs[v].includes(chat));
     return send(env, chat, mine.length ? `Watching:\n${mine.map((v) => `• ${v}`).join("\n")}` : "Not watching any vault yet.");
   }
-  if (cmd === "invoice") return onInvoice(env, chat, msg.text);
-  return send(env, chat, "Commands: /invoice 10 Logo design, /status, /stop. To add a vault, use \"Get Telegram alerts\" on your dashboard.");
+  if (cmd === "invoice" || cmd === "hold") {
+    return onInvoice(env, { user: chat, text: msg.text, holdDays: cmd === "hold" ? HOLD_DAYS : 0, say: (t) => send(env, chat, t) });
+  }
+  return send(env, chat, "Commands: /invoice 10 Logo design, /hold 50 Logo design (money held until the client approves), /status, /stop. To add a vault, use \"Get Telegram alerts\" on your dashboard.");
 }
 
 // ---------- testnet faucet ----------
@@ -192,15 +210,124 @@ async function onMarket(env) {
   return json(env, { ok: true, hash });
 }
 
-// ---------- /invoice ----------
-async function onInvoice(env, chat, text) {
+// ---------- groups ----------
+async function onGroup(env, msg, cmd, vault) {
+  const chat = msg.chat.id;
+  const reply = (text) => tg(env, "sendMessage", { chat_id: chat, text, ...replyTo(msg), link_preview_options: { is_disabled: true } });
+  if (cmd === "start" || cmd === "help") {
+    if (vault) return reply("Connect your vault in a private chat with me, not in a group. Then use /invoice here.");
+    return reply([
+      "Hi! I keep deals in this chat honest.",
+      "",
+      "Seller: /invoice 50 Logo design",
+      "Client: tap Pay. The money is locked, and everyone here sees it.",
+      "When the work is delivered, the client taps Release.",
+      "",
+      `Sellers need a vault first: ${env.APP_URL}`,
+    ].join("\n"));
+  }
+  if (cmd !== "invoice" && cmd !== "hold") return; // other bots' commands, /status etc.
+  // Anonymous admins and channels share one Telegram id, so we can't tell who is asking.
+  if (msg.sender_chat || !msg.from || msg.from.is_bot) {
+    return reply("I can't tell who you are. Turn off \"Remain anonymous\" for this group, then send it again.");
+  }
+  const user = msg.from.id;
+  await onInvoice(env, {
+    user,
+    text: msg.text,
+    holdDays: HOLD_DAYS,
+    say: reply,
+    // Setup steps go to the seller's private chat.
+    setup: async (text) => {
+      const ok = await send(env, user, text).then(() => true, () => false);
+      return reply(ok
+        ? "One-time setup needed. I've sent you the steps in our private chat."
+        : `First connect your vault: open ${env.APP_URL} and tap "Get Telegram alerts".`);
+    },
+    created: ({ vault: v, id }) => openDeal(env, msg, v, id),
+  });
+}
+
+const replyTo = (msg) => ({
+  reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+  ...(msg.is_topic_message ? { message_thread_id: msg.message_thread_id } : {}),
+});
+const buttons = (b) => ({ inline_keyboard: b ? [[b]] : [] });
+const dealId = (vault, id) => `deal:${vault}:${id}`;
+
+async function dealView(env, vault, id, by) {
+  const [invoice, escrow, code] = await Promise.all([
+    simulateInvoice(env, vault, id), readEscrow(env, vault, id), currencyOf(env, vault),
+  ]);
+  const query = `?v=${vault}&i=${id}`;
+  const card = dealCard({
+    id, invoice, escrow, code, by, payUrl: `${env.APP_URL}/pay.html${query}`, receiptUrl: `${env.APP_URL}/receipt.html${query}`,
+  });
+  return { invoice, escrow, code, card, key: dealKey(invoice, escrow), state: dealState(invoice, escrow) };
+}
+
+async function openDeal(env, msg, vault, id) {
+  const by = String(msg.from.first_name || "").slice(0, 40);
+  const v = await dealView(env, vault, id, by);
+  const m = await tg(env, "sendMessage", {
+    chat_id: msg.chat.id, text: v.card.text, reply_markup: buttons(v.card.button), ...replyTo(msg),
+    link_preview_options: { is_disabled: true },
+  });
+  await saveDeal(env, vault, id, { chat: msg.chat.id, msg: m.message_id, by, key: v.key }, v.state);
+}
+
+const saveDeal = (env, vault, id, deal, state) =>
+  env.ALLY.put(dealId(vault, id), JSON.stringify(deal), { expirationTtl: DEAL_TTL, metadata: { done: dealDone(state) } });
+
+// Read the invoice from Stellar and redraw its card if something changed.
+// `confirm` (cron): only act when two runs in a row see the same change, because KV
+// can be a minute behind and the update may already have been posted by /notify.
+async function refreshDeal(env, vault, id, { confirm = false } = {}) {
+  const deal = await env.ALLY.get(dealId(vault, id), "json");
+  if (!deal) return false;
+  const v = await dealView(env, vault, id, deal.by);
+  if (v.key === deal.key) return false;
+  if (confirm && deal.pending !== v.key) {
+    await saveDeal(env, vault, id, { ...deal, pending: v.key }, "unpaid");
+    return false;
+  }
+  // Save first: a repeated request then finds nothing new to post.
+  await saveDeal(env, vault, id, { chat: deal.chat, msg: deal.msg, by: deal.by, key: v.key }, v.state);
+  await tg(env, "editMessageText", {
+    chat_id: deal.chat, message_id: deal.msg, text: v.card.text, reply_markup: buttons(v.card.button),
+    link_preview_options: { is_disabled: true },
+  }).catch((e) => console.error("edit", e.message));
+  const text = dealUpdateText(v);
+  if (text) {
+    await tg(env, "sendMessage", {
+      chat_id: deal.chat, text, reply_parameters: { message_id: deal.msg, allow_sending_without_reply: true },
+    }).catch((e) => console.error("update", e.message));
+  }
+  return true;
+}
+
+async function checkDeals(env) {
+  const { keys } = await env.ALLY.list({ prefix: "deal:", limit: 1000 });
+  const open = keys.filter((k) => !k.metadata?.done);
+  // Free Workers allow 50 outside calls per run: look at 8 deals, a different 8 each time.
+  const start = open.length > 8 ? (Math.floor(Date.now() / 360000) * 8) % open.length : 0;
+  for (const k of [...open.slice(start), ...open.slice(0, start)].slice(0, 8)) {
+    const [, vault, id] = k.name.split(":");
+    await refreshDeal(env, vault, id, { confirm: true }).catch((e) => console.error(k.name, e.message));
+  }
+}
+
+// ---------- /invoice and /hold ----------
+// `user` is the Telegram user id. Only vaults that this user connected in a private
+// chat count, and the signing key is derived from their id.
+async function onInvoice(env, { user, text, holdDays, say, setup = say, created }) {
   const p = parseInvoice(text);
-  if (p.error) return send(env, chat, p.error);
+  if (p.error) return say(p.error);
   const subs = await getSubs(env);
   // Newest connected vault first; skip vaults made before /invoice existed.
-  const mine = Object.keys(subs).filter((v) => subs[v].includes(chat)).reverse();
+  const mine = Object.keys(subs).filter((v) => subs[v].includes(user)).reverse();
   if (!mine.length) {
-    return send(env, chat, `Connect your vault first: open ${env.APP_URL} and tap "Get Telegram alerts".`);
+    return say(`Connect your vault first: open ${env.APP_URL} and tap "Get Telegram alerts".`);
   }
   let vault = null;
   let allowed;
@@ -212,13 +339,13 @@ async function onInvoice(env, chat, text) {
     } catch { /* older vault without issue_invoice */ }
   }
   if (!vault) {
-    return send(env, chat, "Your connected vault was created before Telegram invoices existed. Create a new vault on the dashboard, tap \"Get Telegram alerts\", then try again.");
+    return say("Your connected vault was created before Telegram invoices existed. Create a new vault on the dashboard, tap \"Get Telegram alerts\", then try again.");
   }
-  const kp = await issuerKeypair(env.WEBHOOK_SECRET, vault, chat);
+  const kp = await issuerKeypair(env.WEBHOOK_SECRET, vault, user);
   const me = kp.publicKey();
   if (allowed !== me) {
     await ensureFunded(env, me);
-    return send(env, chat, [
+    return setup([
       "One-time setup: allow me to create invoices for your vault.",
       "I can only create invoices. I can never move your money.",
       "",
@@ -229,25 +356,40 @@ async function onInvoice(env, chat, text) {
   }
   await ensureFunded(env, me);
   const seq = seqFromEntries(await rpc(env, "getLedgerEntries", { keys: [accountKey(me)] }));
-  const base = { source: me, seq, passphrase: env.NETWORK_PASSPHRASE, vault, units: p.units, label: p.label };
+  const base = { source: me, seq, passphrase: env.NETWORK_PASSPHRASE, vault, units: p.units, label: p.label, holdDays };
   const sim = await rpc(env, "simulateTransaction", { transaction: issueTx(base).toXDR() });
-  if (sim.error) return send(env, chat, `Couldn't create the invoice: ${String(sim.error).slice(0, 200)}`);
+  if (sim.error) {
+    if (holdDays && /MissingValue|non-existent|UnexpectedType/i.test(String(sim.error))) {
+      return say("Your vault was made before I could hold payments. Create a new vault on the dashboard, tap \"Get Telegram alerts\", then try again.");
+    }
+    return say(`Couldn't create the invoice: ${String(sim.error).slice(0, 200)}`);
+  }
   const id = BigInt(decodeNative(sim.results[0].xdr));
   const tx = issueTx({ ...base, sim });
   tx.sign(kp);
   const sent = await rpc(env, "sendTransaction", { transaction: tx.toXDR() });
-  if (sent.status === "ERROR") return send(env, chat, "Stellar rejected the transaction. Try again in a moment.");
+  if (sent.status === "ERROR") return say("Stellar rejected the transaction. Try again in a moment.");
   for (let i = 0; i < 20; i++) {
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, env.POLL_MS ?? 1500));
     const t = await rpc(env, "getTransaction", { hash: sent.hash });
     if (t.status === "SUCCESS") {
+      // `id` is certain: the footprint only covers this id's storage, so if another
+      // invoice had taken it first, this transaction would have failed instead.
+      if (created) return created({ vault, id });
       const code = await currencyOf(env, vault);
       const payUrl = `${env.APP_URL}/pay.html?v=${vault}&i=${id}`;
-      return send(env, chat, invoiceCreatedText({ id, units: p.units, label: p.label, code, payUrl }));
+      return say(invoiceCreatedText({ id, units: p.units, label: p.label, code, payUrl, holdDays }));
     }
-    if (t.status === "FAILED") return send(env, chat, "The invoice transaction failed on Stellar. Try again.");
+    if (t.status === "FAILED") return say("The invoice transaction failed on Stellar. Try again.");
   }
-  return send(env, chat, `Still confirming. Check your dashboard in a minute (tx ${sent.hash.slice(0, 10)}…).`);
+  return say(`Still confirming. Check your dashboard in a minute (tx ${sent.hash.slice(0, 10)}…).`);
+}
+
+// null for a normal invoice, or a vault made before escrow existed.
+async function readEscrow(env, vault, id) {
+  try {
+    return decodeEscrow(await read(env, vault, "escrow", [nativeToScVal(BigInt(id), { type: "u64" })]));
+  } catch { return null; }
 }
 
 // Read-only contract call (simulation).
@@ -336,8 +478,9 @@ async function checkPayments(env) {
         const key = `sent:${c.id}`;
         if (await env.ALLY.get(key)) continue;
         const invoice = await simulateInvoice(env, c.vault, c.invoiceId);
+        const escrow = await readEscrow(env, c.vault, c.invoiceId);
         const code = await currencyOf(env, c.vault);
-        const text = paidText({ ...c, invoice, code, explorer: env.EXPLORER, appUrl: env.APP_URL });
+        const text = paidText({ ...c, invoice, escrow, code, explorer: env.EXPLORER, appUrl: env.APP_URL });
         for (const chat of subs[c.vault] || []) {
           await send(env, chat, text).catch((e) => console.error(`send ${chat}`, e.message));
         }

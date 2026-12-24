@@ -39,6 +39,7 @@ function fakeKV() {
     m,
     async get(k, type) { const v = m.get(k); return v === undefined ? null : type === "json" ? JSON.parse(v) : v; },
     async put(k, v) { m.set(k, v); },
+    async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }; },
   };
 }
 function env(kv = fakeKV()) {

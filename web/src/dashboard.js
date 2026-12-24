@@ -6,7 +6,7 @@ import { connect, forget, lastKind, walletLabel } from "./wallet.js";
 import {
   cancelInvoice, createInvoice, createVault, forgetVault, listInvoices, payout, refund,
   savedVault, syncPayments, totals, useExistingVault,
-  getIssuer, setIssuer, createHeldInvoice, getEscrow, heldTotal,
+  getIssuer, setIssuer, createHeldInvoice, getEscrow, heldTotal, notifyBot, releaseEscrow,
 } from "./vault.js";
 import { $, busy, copy, esc, statusOf, toast } from "./ui.js";
 import { TELEGRAM_BOT } from "./settings.js";
@@ -112,8 +112,9 @@ async function issuerUi() {
     return;
   }
   if (current) {
-    box.innerHTML = `✓ Telegram can create invoices: send <span class="mono">/invoice 10 Logo design</span> to the bot.
-      <div class="btn-row" style="margin-top:10px"><button id="iss-off" class="btn ghost small">Turn off</button></div>`;
+    box.innerHTML = `✓ Telegram can create invoices: send <span class="mono">/invoice 10 Logo design</span> to the bot.<br /><br />
+      <strong>Working with a client in a group?</strong> Add the bot there and send the same command. The client pays from the chat, the money is held, and everyone sees one live card.
+      <div class="btn-row" style="margin-top:10px"><a class="btn small" href="https://t.me/${TELEGRAM_BOT}?startgroup=deal" target="_blank" rel="noopener">Add to a group</a><button id="iss-off" class="btn ghost small">Turn off</button></div>`;
     $("#iss-off").onclick = (e) => busy(e.currentTarget, async () => {
       const r = await setIssuer(wallet, vault.id, null);
       log(`<span>Turned off Telegram invoices</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
@@ -163,13 +164,14 @@ function render() {
     const holding = esc_ && !esc_.released && esc_.held > 0n;
     const over = holding ? 0n : inv.paid - inv.refunded - (inv.status === "Cancelled" ? 0n : inv.amount);
     const heldTag = esc_ && !esc_.released
-      ? ` <span class="status Held" title="Escrow: released by the client, or automatically after the hold period">${holding ? `Held · auto ${new Date(esc_.releaseAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Escrow"}</span>`
+      ? ` <span class="status Held" title="Escrow: released by the client, or by you once the hold period ends">${holding ? `Held · until ${new Date(esc_.releaseAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Escrow"}</span>`
       : esc_ && esc_.released ? ` <span class="status Paid">Released</span>` : "";
     const actions = [
       `<button class="btn ghost small" data-act="copy" data-id="${inv.id}">Copy link</button>`,
       `<a class="btn ghost small" href="${payLink(inv.id)}" target="_blank" rel="noopener">Open</a>`,
       inv.paid > 0n ? `<a class="btn ghost small" href="/receipt.html?v=${vault.id}&i=${inv.id}" target="_blank" rel="noopener">Receipt</a>` : "",
       over > 0n ? `<button class="btn ghost small" data-act="refund" data-id="${inv.id}">Refund ${fromUnits(over)}</button>` : "",
+      holding && Date.now() / 1000 >= esc_.releaseAt ? `<button class="btn small" data-act="collect" data-id="${inv.id}">Collect</button>` : "",
       holding ? `<button class="btn ghost small" data-act="refund-held" data-id="${inv.id}">Refund client</button>` : "",
       inv.status === "Open" ? `<button class="btn ghost small" data-act="cancel" data-id="${inv.id}">Cancel</button>` : "",
     ].join(" ");
@@ -321,6 +323,7 @@ $("#rows").onclick = (e) => {
     if (!confirm(`Cancel invoice #${inv.id}? Anything already paid becomes refundable.`)) return;
     return busy(b, async () => {
       const r = await cancelInvoice(wallet, vault.id, inv.id);
+      notifyBot(vault.id, inv.id);
       log(`<span>Cancelled invoice #${inv.id}</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
       await refresh();
     });
@@ -331,7 +334,18 @@ $("#rows").onclick = (e) => {
     if (!to) return;
     return busy(b, async () => {
       const r = await refund(wallet, vault.id, inv.id, to.trim(), over);
+      notifyBot(vault.id, inv.id);
       log(`<span>Refunded <span class="mono">${fromUnits(over)}</span> on #${inv.id}</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
+      await refresh();
+    });
+  }
+  if (act === "collect") {
+    // The hold period ended without a release: the contract now lets anyone release it.
+    return busy(b, async () => {
+      const r = await releaseEscrow(wallet, vault.id, inv.id);
+      notifyBot(vault.id, inv.id);
+      log(`<span>Collected held money on #${inv.id}</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
+      toast("Unlocked. You can cash it out now.");
       await refresh();
     });
   }
@@ -340,6 +354,7 @@ $("#rows").onclick = (e) => {
     if (!confirm(`Refund the held ${fromUnits(e.held)} ${token.code} on invoice #${inv.id} to the client (${short(e.payer, 4)})?`)) return;
     return busy(b, async () => {
       const r = await refund(wallet, vault.id, inv.id, e.payer, e.held);
+      notifyBot(vault.id, inv.id);
       log(`<span>Refunded held <span class="mono">${fromUnits(e.held)}</span> on #${inv.id} to the client</span><a class="mono muted" href="${txUrl(r.hash)}" target="_blank" rel="noopener">tx ↗</a>`);
       await refresh();
     });

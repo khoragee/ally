@@ -96,6 +96,13 @@ export async function getEscrow(vaultId, id) {
 export async function heldTotal(vaultId) {
   try { return BigInt(await view(vaultId, "held")); } catch { return undefined; }
 }
+// Ask the Telegram bot to look at an invoice again, so a group's deal card updates
+// right away. It only names the invoice: the bot reads the state from the contract.
+export function notifyBot(vaultId, id) {
+  if (!cfg.faucetUrl) return;
+  fetch(`${cfg.faucetUrl}/notify`, { method: "POST", keepalive: true, body: JSON.stringify({ vault: vaultId, invoice: String(id) }) })
+    .catch((e) => console.warn("notify", e));
+}
 export const releaseEscrow = (wallet, vaultId, id) => invoke(wallet, vaultId, "release", [sv.u64(id)]);
 
 export const cancelInvoice = (wallet, vaultId, id) => invoke(wallet, vaultId, "cancel_invoice", [sv.u64(id)]);
