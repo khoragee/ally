@@ -1,6 +1,8 @@
 # Ally
 
-**One Stellar address per invoice. Payments match themselves.**
+**Get paid where you made the deal.** Send an invoice in a Telegram group. The client pays, the money is held in the seller's own Stellar contract, and everyone in the chat sees it: Unpaid, Held, Released.
+
+**Demo video (2:35): [youtu.be/OXeZbvjOL9s](https://youtu.be/OXeZbvjOL9s)**
 
 **Live demo (testnet): [useallya.vercel.app](https://useallya.vercel.app)**. Click "Start with a test wallet", create a vault and an invoice, then open its pay link in an incognito window and pay it as the client.
 
@@ -78,7 +80,7 @@ What we changed because of them:
 | Part | Status |
 | --- | --- |
 | Vault contract | Done. 20 unit tests (`cargo test`). |
-| W-address encoding, event decoding, alert text | Done. 9 offline tests (`npm test`). |
+| W-address encoding, event decoding, alert text, group cards | Done. 10 offline tests in `app/` and 23 in `bot-worker/` (`npm test`). |
 | Reconciler (`getEvents` poller + `record_payment`) | Done; runs in the demo. |
 | Telegram alerts | Done (`bot-worker/`, Cloudflare Workers). Holds no keys: watches each subscribed vault's `payment_credited` events and messages the owner. Subscribe from the dashboard's "Get Telegram alerts" button. |
 | Demo token | **TUSD is a test token issued by the demo, not real USDC.** Point `TOKEN_CONTRACT_ID` at USDC's contract to use real USDC. |
@@ -87,7 +89,7 @@ What we changed because of them:
 | Currencies | Each vault picks one at creation: **TUSD** (in-app faucet, for quick testing) or **testnet USDC**. Payers add test USDC through Stellar's test anchor (SEP-24 deposit), the same partner that handles the cash-out. |
 | Bank cash-out (SEP-10 + SEP-24) | Done for USDC vaults (`web/src/anchor.js`): vault → wallet, sign in to the anchor, the anchor's own form, send with memo, track until paid. On testnet the anchor is Stellar's `testanchor.stellar.org`; on mainnet it would be a licensed Naira anchor. **Verified live on testnet (Dec 18):** 5 USDC vault → wallet → anchor, paid out 4.5 after the anchor's fee. |
 | Invoices from Telegram (`/invoice 10 Logo design`) | Done. **Verified live on testnet (Dec 18):** approved once, then `/invoice 10 church design` created invoice #1 with a pay link. The owner approves one bot key once (`set_issuer`), derived for their Telegram user and vault; that key can only create invoices, never move money. Needs vaults created with the Dec 18 contract code. |
-| Deals in a Telegram group | Built Dec 24, covered by offline tests against a fake chain (`bot-worker/test/deals.test.js`). **Not tested in a real group yet.** See *Deals in a Telegram group* below. Needs vaults created with the Dec 24 contract code. |
+| Deals in a Telegram group | Done. **Verified live on testnet in a real Telegram group (Dec 25):** invoice #1, 50 TUSD, went from Unpaid to Held to Released, from a laptop and a phone with two Telegram accounts ([receipt](https://useallya.vercel.app/receipt.html?v=CBAZPGFBT7E6IGZUXXDSNYMYDWV7JCP4KGPRFNUUR326TQLDDZDBJGSK&i=1), and it's in the [demo video](https://youtu.be/OXeZbvjOL9s)). Also covered by offline tests (`bot-worker/test/deals.test.js`). See *Deals in a Telegram group* below. Needs vaults created with the Dec 24 contract code. |
 | Pay with XLM (path payments) | Done. **Verified live on testnet (Dec 18):** XLM → 10 TUSD swap, then the invoice was paid in full. The pay page quotes XLM → invoice currency on Stellar's built-in exchange (Horizon `/paths/strict-receive`), swaps with max 2% slippage, then pays. On testnet the TUSD issuer keeps a standing offer so a market always exists. |
 | Naira price + receipts | Done. **Verified live on testnet (Dec 18):** receipt for invoice #1 shows ≈ ₦13,863 and the payment with its transaction link. ₦ equivalents use a live USD→NGN rate (open.er-api.com, display only). `receipt.html` shows the invoice and every payment with its Stellar transaction; "Save as PDF" prints it. |
 | Escrow: "hold until approved" | Done. **Verified live on testnet (Dec 21)**, in the app and in judge mode. Asked for by a tester ("secure the payment"). See *Escrow* below. Needs vaults created with the Dec 21 contract code. |
@@ -102,6 +104,12 @@ Many small jobs are agreed in a Telegram group: a designer and a client, or an i
 1. The seller sends `/invoice@useallypaybot 50 Logo design` (naming the bot matters when the group has other bots: Telegram gives a bare command only to the bot that spoke last). The bot posts one card with a **Pay** button.
 2. The client pays from the chat. The card changes to **Held: 50 TUSD**, so the seller can start knowing the money is there.
 3. The work is delivered and the client taps **Release**. The card changes to **Released**.
+
+The real cards from our Dec 25 test:
+
+| Held | Released |
+| --- | --- |
+| <img src="docs/group/held.jpg" width="380" alt="Telegram card: Held, 50 TUSD, with the button I'm the client: release payment"> | <img src="docs/group/released.jpg" width="380" alt="Telegram card: Released, 50 TUSD, the seller has been paid"> |
 
 What keeps it honest:
 
@@ -155,7 +163,7 @@ Run it yourself with [`scripts/mainnet-pilot.sh`](scripts/mainnet-pilot.sh) (`ke
 rustup target add wasm32v1-none
 cargo test                      # 11 contract tests
 stellar contract build          # builds target/wasm32v1-none/release/ally_vault.wasm
-cd app && npm install && npm test   # 9 offline tests
+cd app && npm install && npm test   # 10 offline tests
 npm run demo                    # full flow on testnet, ~2 minutes, no keys needed
 ```
 
