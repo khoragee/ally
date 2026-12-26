@@ -82,7 +82,7 @@ What we changed because of them:
 | Vault contract | Done. 20 unit tests (`cargo test`). |
 | W-address encoding, event decoding, alert text, group cards | Done. 10 offline tests in `app/` and 23 in `bot-worker/` (`npm test`). |
 | Reconciler (`getEvents` poller + `record_payment`) | Done; runs in the demo. |
-| Telegram alerts | Done (`bot-worker/`, Cloudflare Workers). Holds no keys: watches each subscribed vault's `payment_credited` events and messages the owner. Subscribe from the dashboard's "Get Telegram alerts" button. |
+| Telegram alerts | Done (`bot-worker/`, Cloudflare Workers). Alerts need no keys: the worker watches each subscribed vault's `payment_credited` events and messages the owner. Subscribe from the dashboard's "Get Telegram alerts" button. |
 | Demo token | **TUSD is a test token issued by the demo, not real USDC.** Point `TOKEN_CONTRACT_ID` at USDC's contract to use real USDC. |
 | Reconciler trust | The reconciler is a trusted off-chain key. CAP-84 deliberately keeps the muxed id out of contract storage, so on-chain matching for W-address transfers isn't possible. The cap above limits the damage a bad reconciler could do. |
 | Web app (dashboard + pay page) | Done (`web/`). Test wallet in the browser or Varial. The vault owner is also its reconciler, so the dashboard matches W-address payments itself; no server needed. |
@@ -212,12 +212,16 @@ Filled in by `npm run demo` (`deployments/testnet.json`).
 | Function | Who | What |
 | --- | --- | --- |
 | `create_invoice(amount, label) -> id` | owner | New invoice; its address is `W(vault, id)` |
+| `create_held_invoice(amount, label, hold_days) -> id` | owner | Same, but payments are locked until released |
+| `set_issuer(issuer)` | owner | Allow one key (the Telegram bot's) to create invoices, or remove it |
+| `issue_invoice(issuer, amount, label)`, `issue_held_invoice(issuer, amount, label, hold_days)` | approved issuer | Create invoices only; this key can't move money |
+| `release(id)` | the payer; anyone after the hold period | Unlock a held payment for the seller |
 | `cancel_invoice(id)` | owner | Blocks `pay`; everything paid becomes refundable |
 | `pay(from, id, amount)` | anyone | Direct payment, credited immediately |
 | `record_payment(id, amount, tx_hash, event_index)` | reconciler | Credit a W-address transfer |
 | `refund(id, to, amount)` | owner | Up to the overpaid part (or all, if cancelled) |
 | `payout(to, amount)` | owner | Send funds to any address, including M/W muxed ones |
-| `get_invoice`, `totals`, `refundable`, `is_recorded`, `next_id` | anyone | Views |
+| `get_invoice`, `escrow`, `held`, `totals`, `refundable`, `is_recorded`, `next_id` | anyone | Views |
 
 ## License
 
